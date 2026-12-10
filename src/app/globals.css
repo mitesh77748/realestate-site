@@ -1,26 +1,137 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ---------- Design tokens ---------- */
+@theme {
+  --color-ink: #0f1b2d;
+  --color-ink-2: #1b2a41;
+  --color-cream: #f7f3ec;
+  --color-sand: #ece4d6;
+  --color-gold: #b8925a;
+  --color-gold-dark: #94713f;
+  --color-muted: #667085;
+  --color-line: #e8e2d8;
+  --color-success: #2f7d5b;
+
+  --shadow-card: 0 1px 2px rgb(15 27 45 / 0.05), 0 8px 24px -12px rgb(15 27 45 / 0.18);
+  --shadow-lift: 0 2px 4px rgb(15 27 45 / 0.06), 0 22px 40px -18px rgb(15 27 45 / 0.35);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-playfair), ui-serif, Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ---------- Base ---------- */
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: #fff;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: var(--color-gold);
+  color: #fff;
+}
+
+/* ---------- Components ---------- */
+@layer components {
+  .container-x {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .eyebrow {
+    @apply text-xs font-semibold tracking-[0.2em] text-gold uppercase;
+  }
+
+  .h-display {
+    @apply font-serif text-4xl leading-[1.08] font-medium tracking-tight sm:text-5xl lg:text-6xl;
+  }
+
+  .h-section {
+    @apply font-serif text-3xl leading-tight font-medium tracking-tight sm:text-4xl;
+  }
+
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold disabled:cursor-not-allowed disabled:opacity-60;
+  }
+
+  /* Use together with .btn, e.g. class="btn btn-primary" */
+  .btn-primary {
+    @apply bg-ink text-white hover:bg-ink-2;
+  }
+
+  .btn-gold {
+    @apply bg-gold text-white hover:bg-gold-dark;
+  }
+
+  .btn-outline {
+    @apply border border-ink/15 bg-white text-ink hover:border-ink/40;
+  }
+
+  .btn-ghost-light {
+    @apply border border-white/30 text-white hover:bg-white/10;
+  }
+
+  .card {
+    @apply rounded-2xl border border-line bg-white shadow-card;
+  }
+
+  .field {
+    @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink placeholder:text-muted/70 focus:border-gold focus:ring-2 focus:ring-gold/20 focus:outline-none;
+  }
+
+  .label {
+    @apply mb-1.5 block text-xs font-semibold tracking-wide text-ink/70 uppercase;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-xs font-semibold text-ink/80;
+  }
+}
+
+/* Leaflet map tiles: calmer colours to match the brand */
+.leaflet-tile-pane {
+  filter: saturate(0.55) contrast(0.95);
+}
+.leaflet-container {
+  font-family: var(--font-sans);
+}
+.price-pin {
+  background: var(--color-ink);
+  color: #fff;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  box-shadow: 0 4px 12px rgb(15 27 45 / 0.35);
+  border: 2px solid #fff;
+  transform: translate(-50%, -50%);
+  display: inline-block;
+}
+.price-pin.active {
+  background: var(--color-gold);
+}
+
+/* 3D tour room labels */
+.tour-label {
+  pointer-events: none;
+  background: rgb(15 27 45 / 0.82);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  letter-spacing: 0.01em;
+}
+.tour-label span {
+  opacity: 0.7;
+  font-weight: 500;
+  margin-left: 4px;
 }
