@@ -3,6 +3,14 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.3.0] – 2026-12-10 · Home page & property search
+
+### Added
+- Home page: full-screen hero with Buy / Rent / New projects / Commercial search, stats bar, featured listings, 3D tour showcase, browse by property type, off-plan launches with payment-plan bars, neighbourhood guides, services, client stories, agents and a valuation call-to-action.
+- Property search page (`/properties`): Buy/Rent switch, keyword search, category and type, price, beds, baths, completion status, "3D tour only", sorting, and result count.
+- Map view with price pins and photo pop-ups (OpenStreetMap), side by side with the results.
+- Filters live in the URL, so every search can be bookmarked or shared.
+
 ## [0.2.0] – 2026-12-10 · Design system, layout & sample data
 
 ### Added
