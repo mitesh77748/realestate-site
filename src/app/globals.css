@@ -118,6 +118,23 @@ body {
   background: var(--color-gold);
 }
 
+/* 3D tour walk buttons */
+.tour-pad {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.95);
+  color: var(--color-ink);
+  box-shadow: var(--shadow-card);
+  touch-action: none;
+}
+.tour-pad:active {
+  background: var(--color-gold);
+  color: #fff;
+}
+
 /* 3D tour room labels */
 .tour-label {
   pointer-events: none;

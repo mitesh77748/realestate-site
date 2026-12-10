@@ -1,0 +1,98 @@
+"use client";
+
+import { useActionState } from "react";
+import { CircleCheck, Send } from "lucide-react";
+import { sendLead, type LeadState } from "@/app/actions";
+
+export function LeadForm({
+  topic = "enquiry",
+  property,
+  defaultMessage = "",
+  showViewing = false,
+  showAddress = false,
+  submitLabel = "Send enquiry",
+}: {
+  topic?: "enquiry" | "viewing" | "valuation" | "contact";
+  property?: string;
+  defaultMessage?: string;
+  showViewing?: boolean;
+  showAddress?: boolean;
+  submitLabel?: string;
+}) {
+  const [state, action, pending] = useActionState<LeadState, FormData>(sendLead, null);
+
+  if (state?.ok) {
+    return (
+      <div className="flex flex-col items-center gap-3 rounded-2xl bg-cream p-6 text-center">
+        <CircleCheck className="size-10 text-success" />
+        <p className="font-semibold">Message sent</p>
+        <p className="text-sm text-muted">{state.message}</p>
+      </div>
+    );
+  }
+
+  const err = state?.errors ?? {};
+  return (
+    <form action={action} className="space-y-3" noValidate>
+      <input type="hidden" name="topic" value={topic} />
+      {property && <input type="hidden" name="property" value={property} />}
+      <div>
+        <label className="label" htmlFor={`${topic}-name`}>
+          Full name
+        </label>
+        <input id={`${topic}-name`} name="name" autoComplete="name" className="field" aria-invalid={Boolean(err.name)} required />
+        {err.name && <p className="mt-1 text-xs text-red-600">{err.name}</p>}
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className="label" htmlFor={`${topic}-email`}>
+            Email
+          </label>
+          <input id={`${topic}-email`} name="email" type="email" autoComplete="email" className="field" aria-invalid={Boolean(err.email)} required />
+          {err.email && <p className="mt-1 text-xs text-red-600">{err.email}</p>}
+        </div>
+        <div>
+          <label className="label" htmlFor={`${topic}-phone`}>
+            Phone
+          </label>
+          <input id={`${topic}-phone`} name="phone" type="tel" autoComplete="tel" className="field" aria-invalid={Boolean(err.phone)} />
+          {err.phone && <p className="mt-1 text-xs text-red-600">{err.phone}</p>}
+        </div>
+      </div>
+      {showAddress && (
+        <div>
+          <label className="label" htmlFor={`${topic}-address`}>
+            Property address
+          </label>
+          <input id={`${topic}-address`} name="address" autoComplete="street-address" className="field" />
+        </div>
+      )}
+      {showViewing && (
+        <fieldset>
+          <legend className="label">I&apos;d like</legend>
+          <div className="grid grid-cols-3 gap-2 text-xs font-semibold">
+            {["In-person viewing", "Video call", "More details"].map((v, i) => (
+              <label key={v} className="cursor-pointer">
+                <input type="radio" name="viewing" value={v} defaultChecked={i === 0} className="peer sr-only" />
+                <span className="block rounded-xl border border-line px-2 py-2.5 text-center transition peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white">
+                  {v}
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
+      <div>
+        <label className="label" htmlFor={`${topic}-message`}>
+          Message
+        </label>
+        <textarea id={`${topic}-message`} name="message" rows={3} defaultValue={defaultMessage} className="field resize-none" />
+      </div>
+      {state && !state.ok && <p className="text-sm text-red-600">{state.message}</p>}
+      <button type="submit" disabled={pending} className="btn btn-gold w-full py-3">
+        <Send className="size-4" /> {pending ? "Sending…" : submitLabel}
+      </button>
+      <p className="text-center text-[11px] text-muted">We reply within one business hour. Your details are never shared.</p>
+    </form>
+  );
+}

@@ -1,0 +1,692 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  Box,
+  Footprints,
+  LayoutGrid,
+  List,
+  Maximize2,
+  Minimize2,
+  RotateCcw,
+  RotateCw,
+} from "lucide-react";
+import { LEVEL_HEIGHT, WALL_THICKNESS, isOutdoor, roomLevel } from "@/lib/plan-geometry";
+import type { FloorPlan, LandPlot } from "@/lib/types";
+import { sharedGeometries } from "./furniture";
+import { makeMaterials } from "./materials";
+import { buildLandScene, buildPlanScene, type Rect, type Segment, type TourScene } from "./scene";
+
+type Mode = "dollhouse" | "walk" | "plan";
+
+type Api = {
+  setMode: (m: Mode) => void;
+  setLevel: (l: number) => void;
+  goToRoom: (id: string) => void;
+  key: (key: string, down: boolean) => void;
+  press: (axis: "f" | "s" | "t", value: number) => void;
+  reset: () => void;
+};
+
+const EYE = 1.6;
+const BODY = 0.2;
+const RADIUS = BODY + WALL_THICKNESS / 2;
+const EPS = 1e-3; // tolerance so a visitor resting against a wall counts as settled
+
+function closestOnSegment(x: number, z: number, s: Segment): [number, number] {
+  const dx = s.x2 - s.x1;
+  const dz = s.z2 - s.z1;
+  const len2 = dx * dx + dz * dz || 1;
+  const t = Math.max(0, Math.min(1, ((x - s.x1) * dx + (z - s.z1) * dz) / len2));
+  return [s.x1 + t * dx, s.z1 + t * dz];
+}
+
+/**
+ * Moves the visitor to (x, z) and pushes them out of walls and furniture.
+ * Pushing out (instead of refusing the move) lets you slide along walls and
+ * eases you through doorways when you walk in slightly off-centre.
+ */
+function resolve(x: number, z: number, walls: Segment[], boxes: Rect[]): [number, number, boolean] {
+  for (let pass = 0; pass < 4; pass++) {
+    let moved = false;
+    for (const s of walls) {
+      const [cx, cz] = closestOnSegment(x, z, s);
+      const d = Math.hypot(x - cx, z - cz);
+      if (d < RADIUS - EPS && d > 1e-6) {
+        x = cx + ((x - cx) / d) * RADIUS;
+        z = cz + ((z - cz) / d) * RADIUS;
+        moved = true;
+      }
+    }
+    for (const b of boxes) {
+      const cx = Math.max(b.minX, Math.min(b.maxX, x));
+      const cz = Math.max(b.minZ, Math.min(b.maxZ, z));
+      const d = Math.hypot(x - cx, z - cz);
+      if (d >= BODY - EPS) continue;
+      if (d > 1e-6) {
+        x = cx + ((x - cx) / d) * BODY;
+        z = cz + ((z - cz) / d) * BODY;
+      } else {
+        // centre is inside the box: leave by the nearest side
+        const exits: [number, number, number][] = [
+          [x - b.minX, b.minX - BODY, z],
+          [b.maxX - x, b.maxX + BODY, z],
+          [z - b.minZ, x, b.minZ - BODY],
+          [b.maxZ - z, x, b.maxZ + BODY],
+        ];
+        const [, nx, nz] = exits.sort((a, c) => a[0] - c[0])[0];
+        x = nx;
+        z = nz;
+      }
+      moved = true;
+    }
+    if (!moved) return [x, z, true];
+  }
+  return [x, z, false];
+}
+
+type Area = { minX: number; maxX: number; minZ: number; maxZ: number };
+
+/** Nearest spot to (x, z) where the visitor fits, searched in growing rings (kept inside `area` when given). */
+function findFree(x: number, z: number, walls: Segment[], boxes: Rect[], area?: Area): [number, number] {
+  const inside = (px: number, pz: number) =>
+    !area || (px > area.minX + 0.1 && px < area.maxX - 0.1 && pz > area.minZ + 0.1 && pz < area.maxZ - 0.1);
+  const [rx, rz, ok] = resolve(x, z, walls, boxes);
+  if (ok && inside(rx, rz)) return [rx, rz];
+  for (let r = 0.2; r <= 6; r += 0.2) {
+    for (let a = 0; a < 24; a++) {
+      const t = (a / 24) * Math.PI * 2;
+      const [px, pz, good] = resolve(x + Math.cos(t) * r, z + Math.sin(t) * r, walls, boxes);
+      if (good && inside(px, pz)) return [px, pz];
+    }
+  }
+  return [x, z];
+}
+
+const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+const hints: Record<Mode, string> = {
+  dollhouse: "Drag to rotate · Scroll or pinch to zoom · Double-click a room to step inside",
+  walk: "Drag to look around · W A S D or arrow keys to walk · or use the buttons",
+  plan: "Drag to move · Scroll or pinch to zoom · Double-click a room to step inside",
+};
+
+/** Press-and-hold movement button for touch screens. */
+function PadButton({
+  apiRef,
+  axis,
+  value,
+  label,
+  children,
+}: {
+  apiRef: React.RefObject<Api | null>;
+  axis: "f" | "s" | "t";
+  value: number;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      className="tour-pad"
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        apiRef.current?.press(axis, value);
+      }}
+      onPointerUp={() => {
+        apiRef.current?.press(axis, 0);
+      }}
+      onPointerCancel={() => {
+        apiRef.current?.press(axis, 0);
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+export default function HomeTour3D({ plan, land, title }: { plan?: FloorPlan; land?: LandPlot; title: string }) {
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const viewRef = useRef<HTMLDivElement>(null);
+  const apiRef = useRef<Api | null>(null);
+  const [mode, setModeState] = useState<Mode>("dollhouse");
+  const [level, setLevelState] = useState(0);
+  const [activeRoom, setActiveRoom] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [roomsOpen, setRoomsOpen] = useState<boolean | null>(null);
+
+  const levelNames = useMemo(() => plan?.levels ?? ["Plot"], [plan]);
+  const rooms = useMemo(
+    () => (plan ? plan.rooms.map((r) => ({ id: r.id, name: r.name, level: roomLevel(r), outdoor: isOutdoor(r) })) : []),
+    [plan],
+  );
+
+  // ---------- Three.js setup (runs once per home) ----------
+  useEffect(() => {
+    const view = viewRef.current;
+    if (!view) return;
+
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    } catch {
+      const id = requestAnimationFrame(() => setError("Your browser could not start 3D graphics (WebGL)."));
+      return () => cancelAnimationFrame(id);
+    }
+
+    const width = () => Math.max(1, view.clientWidth);
+    const height = () => Math.max(1, view.clientHeight);
+
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    renderer.setSize(width(), height());
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.touchAction = "none";
+    view.appendChild(renderer.domElement);
+
+    const labels = new CSS2DRenderer();
+    labels.setSize(width(), height());
+    Object.assign(labels.domElement.style, { position: "absolute", inset: "0", pointerEvents: "none" });
+    view.appendChild(labels.domElement);
+
+    const materials = makeMaterials();
+    const tour: TourScene = plan ? buildPlanScene(plan, materials) : buildLandScene(land!, materials);
+    const { bounds } = tour;
+    const size = bounds.size;
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color("#e7ecf0");
+    scene.fog = new THREE.Fog("#e7ecf0", size * 3 + 20, size * 7 + 60);
+    scene.add(tour.root);
+
+    const hemi = new THREE.HemisphereLight("#ffffff", "#b9aa92", 1.5);
+    scene.add(hemi);
+    const sun = new THREE.DirectionalLight("#fff3df", 2.3);
+    sun.position.set(bounds.cx + size * 0.6 + 6, size + 14, bounds.cz + size * 0.8 + 6);
+    sun.target.position.set(bounds.cx, 0, bounds.cz);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    const half = size * 0.8 + 6;
+    Object.assign(sun.shadow.camera, { left: -half, right: half, top: half, bottom: -half, near: 1, far: size * 4 + 60 });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.03;
+    scene.add(sun, sun.target);
+
+    const camera = new THREE.PerspectiveCamera(50, width() / height(), 0.05, 2000);
+    camera.position.set(bounds.cx + size * 1.4 + 10, size * 1.5 + 14, bounds.cz + size * 2 + 14);
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.maxPolarAngle = Math.PI * 0.47;
+    controls.minDistance = 2.5;
+    controls.maxDistance = size * 3.5 + 20;
+    controls.target.set(bounds.cx, 0, bounds.cz);
+    controls.screenSpacePanning = true;
+
+    // ---------- State kept outside React for the render loop ----------
+    let mode: Mode = "dollhouse";
+    let level = 0;
+    const walk = { x: tour.start[0], z: tour.start[1], yaw: tour.start[2], pitch: -0.08 };
+    const keys = new Set<string>();
+    const pad = { f: 0, s: 0, t: 0 };
+    let tween: { p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; start: number; dur: number } | null = null;
+    let lastRoom: string | null = null;
+
+    const levelY = (l: number) => l * LEVEL_HEIGHT;
+    /** Teleport, then step out of any furniture or wall at that spot. */
+    const place = (x: number, z: number) => {
+      const { walls, boxes } = tour.colliders[level] ?? { walls: [], boxes: [] };
+      const room = tour.rooms.find((r) => r.level === level && Math.abs(x - r.cx) <= r.w / 2 && Math.abs(z - r.cz) <= r.d / 2);
+      const area = room && { minX: room.cx - room.w / 2, maxX: room.cx + room.w / 2, minZ: room.cz - room.d / 2, maxZ: room.cz + room.d / 2 };
+      [walk.x, walk.z] = findFree(x, z, walls, boxes, area);
+    };
+    place(tour.start[0], tour.start[1]);
+    /** Step into a room through its main door, looking in. */
+    const enter = (r: TourScene["rooms"][number]) => {
+      if (r.entry) {
+        place(r.entry[0], r.entry[1]);
+        walk.yaw = r.entry[2];
+        walk.pitch = -0.08;
+      } else place(r.cx, r.cz);
+    };
+    const levelBounds = (l: number) => {
+      const own = tour.rooms.filter((r) => r.level === l);
+      if (!own.length) return bounds;
+      const minX = Math.min(...own.map((r) => r.cx - r.w / 2));
+      const maxX = Math.max(...own.map((r) => r.cx + r.w / 2));
+      const minZ = Math.min(...own.map((r) => r.cz - r.d / 2));
+      const maxZ = Math.max(...own.map((r) => r.cz + r.d / 2));
+      return { minX, maxX, minZ, maxZ, cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2, size: Math.max(maxX - minX, maxZ - minZ) };
+    };
+
+    const applyVisibility = () => {
+      tour.levelGroups.forEach((g, i) => (g.visible = mode === "dollhouse" ? i <= level : i === level));
+      tour.ceilingGroups.forEach((g, i) => (g.visible = mode === "walk" && i === level));
+      tour.labels.forEach((l) => (l.obj.visible = mode !== "walk" && l.level === level));
+      hemi.intensity = mode === "walk" ? 2.1 : 1.5;
+      sun.intensity = mode === "walk" ? 1.6 : 2.3;
+    };
+
+    const tweenTo = (p1: THREE.Vector3, t1: THREE.Vector3, dur = 900) => {
+      tween = { p0: camera.position.clone(), t0: controls.target.clone(), p1, t1, start: performance.now(), dur };
+    };
+
+    const dollhouseView = () => {
+      const b = levelBounds(level);
+      const y = levelY(level);
+      const r = b.size;
+      tweenTo(new THREE.Vector3(b.cx + r * 0.55, y + r * 0.9 + 4, b.cz + r * 1.0 + 3), new THREE.Vector3(b.cx, y, b.cz));
+    };
+
+    const planView = () => {
+      const b = levelBounds(level);
+      const fov = THREE.MathUtils.degToRad(camera.fov);
+      const fit = Math.max(b.maxZ - b.minZ, (b.maxX - b.minX) / camera.aspect);
+      const dist = (fit / 2 / Math.tan(fov / 2)) * 1.2 + 2;
+      const y = levelY(level);
+      tweenTo(new THREE.Vector3(b.cx, y + dist, b.cz + 0.01), new THREE.Vector3(b.cx, y, b.cz));
+    };
+
+    const setMode = (next: Mode) => {
+      mode = next;
+      tween = null;
+      controls.enabled = next !== "walk";
+      controls.enableRotate = next === "dollhouse";
+      controls.mouseButtons.LEFT = next === "plan" ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+      controls.touches.ONE = next === "plan" ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+      if (next === "dollhouse") dollhouseView();
+      if (next === "plan") planView();
+      if (next === "walk") camera.rotation.order = "YXZ";
+      applyVisibility();
+      setModeState(next);
+    };
+
+    const goToRoom = (id: string) => {
+      const r = tour.rooms.find((x) => x.id === id);
+      if (!r) return;
+      level = r.level;
+      setLevelState(level);
+      setActiveRoom(r.id);
+      lastRoom = r.id;
+      if (mode === "walk") {
+        enter(r);
+      } else {
+        const y = levelY(level);
+        const reach = Math.max(r.w, r.d) * 1.1 + 3;
+        if (mode === "plan") tweenTo(new THREE.Vector3(r.cx, y + reach * 1.6, r.cz + 0.01), new THREE.Vector3(r.cx, y, r.cz));
+        else tweenTo(new THREE.Vector3(r.cx + reach * 0.5, y + reach * 0.9, r.cz + reach * 0.8), new THREE.Vector3(r.cx, y, r.cz));
+      }
+      applyVisibility();
+    };
+
+    const setLevel = (l: number) => {
+      level = l;
+      setLevelState(l);
+      if (mode === "walk") {
+        const own = tour.rooms.filter((r) => r.level === l);
+        const pick = own.find((r) => r.type === "hall" || r.type === "lounge") ?? own[0];
+        if (pick) enter(pick);
+      } else if (mode === "plan") planView();
+      else dollhouseView();
+      applyVisibility();
+    };
+
+    const reset = () => {
+      level = 0;
+      place(tour.start[0], tour.start[1]);
+      walk.yaw = tour.start[2];
+      walk.pitch = -0.08;
+      setLevelState(0);
+      setMode(mode);
+    };
+
+    apiRef.current = {
+      setMode,
+      setLevel,
+      goToRoom,
+      press: (axis, value) => {
+        pad[axis] = value;
+      },
+      reset,
+      key: (k, down) => {
+        if (down) keys.add(k);
+        else keys.delete(k);
+      },
+    };
+
+    applyVisibility();
+    dollhouseView();
+    if (process.env.NODE_ENV === "development") {
+      // Debug handle for testing the tour from the browser console (dev only).
+      Object.assign(window, { __tour: { walk, tour, camera, getLevel: () => level, resolve, findFree } });
+    }
+
+    // ---------- Pointer input ----------
+    const canvas = renderer.domElement;
+    let drag: { x: number; y: number } | null = null;
+    const onDown = (e: PointerEvent) => {
+      wrapRef.current?.focus({ preventScroll: true });
+      if (mode !== "walk") return;
+      drag = { x: e.clientX, y: e.clientY };
+      canvas.setPointerCapture(e.pointerId);
+    };
+    const onMove = (e: PointerEvent) => {
+      if (!drag || mode !== "walk") return;
+      walk.yaw += (e.clientX - drag.x) * 0.004;
+      walk.pitch = Math.max(-1.1, Math.min(1.1, walk.pitch + (e.clientY - drag.y) * 0.004));
+      drag = { x: e.clientX, y: e.clientY };
+    };
+    const onUp = () => (drag = null);
+    const raycaster = new THREE.Raycaster();
+    const onDouble = (e: MouseEvent) => {
+      const rect = canvas.getBoundingClientRect();
+      const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
+      raycaster.setFromCamera(ndc, camera);
+      const floors = tour.floors.filter((f) => f.userData.level === level);
+      const hit = raycaster.intersectObjects(floors, false)[0];
+      if (!hit) return;
+      place(hit.point.x, hit.point.z);
+      if (mode !== "walk") {
+        // face the centre of the home
+        walk.yaw = Math.atan2(-(bounds.cx - walk.x), -(bounds.cz - walk.z));
+        walk.pitch = -0.08;
+        setMode("walk");
+      }
+    };
+    canvas.addEventListener("pointerdown", onDown);
+    canvas.addEventListener("pointermove", onMove);
+    canvas.addEventListener("pointerup", onUp);
+    canvas.addEventListener("pointercancel", onUp);
+    canvas.addEventListener("dblclick", onDouble);
+
+    // ---------- Resize ----------
+    const ro = new ResizeObserver(() => {
+      renderer.setSize(width(), height());
+      labels.setSize(width(), height());
+      camera.aspect = width() / height();
+      camera.updateProjectionMatrix();
+    });
+    ro.observe(view);
+
+    // ---------- Render loop ----------
+    const clock = new THREE.Clock();
+    let first = true;
+    let roomCheck = 0;
+    renderer.setAnimationLoop(() => {
+      const dt = Math.min(clock.getDelta(), 0.1);
+
+      if (mode === "walk") {
+        const k = (...names: string[]) => (names.some((n) => keys.has(n)) ? 1 : 0);
+        const forward = k("w", "arrowup") - k("s", "arrowdown") + pad.f;
+        const strafe = k("d") - k("a") + pad.s;
+        const turn = k("arrowleft", "q") - k("arrowright", "e") + pad.t;
+        walk.yaw += turn * 1.9 * dt;
+        const speed = (keys.has("shift") ? 4.2 : 2.3) * dt;
+        const dx = (-Math.sin(walk.yaw) * forward + Math.cos(walk.yaw) * strafe) * speed;
+        const dz = (-Math.cos(walk.yaw) * forward - Math.sin(walk.yaw) * strafe) * speed;
+        if (dx || dz) {
+          const { walls, boxes } = tour.colliders[level] ?? { walls: [], boxes: [] };
+          // small sub-steps so fast moves can't tunnel through a thin wall
+          const steps = Math.ceil(Math.hypot(dx, dz) / 0.08);
+          for (let i = 0; i < steps; i++) {
+            const [nx, nz, settled] = resolve(walk.x + dx / steps, walk.z + dz / steps, walls, boxes);
+            if (!settled) break; // squeezed between obstacles: stay put
+            walk.x = nx;
+            walk.z = nz;
+          }
+          const margin = plan ? 8 : 25;
+          walk.x = Math.max(bounds.minX - margin, Math.min(bounds.maxX + margin, walk.x));
+          walk.z = Math.max(bounds.minZ - margin, Math.min(bounds.maxZ + margin, walk.z));
+        }
+        camera.position.set(walk.x, levelY(level) + EYE, walk.z);
+        camera.rotation.set(walk.pitch, walk.yaw, 0, "YXZ");
+
+        roomCheck += dt;
+        if (roomCheck > 0.25) {
+          roomCheck = 0;
+          const inside = tour.rooms.find(
+            (r) => r.level === level && Math.abs(walk.x - r.cx) <= r.w / 2 && Math.abs(walk.z - r.cz) <= r.d / 2,
+          );
+          const id = inside?.id ?? null;
+          if (id !== lastRoom) {
+            lastRoom = id;
+            setActiveRoom(id);
+          }
+        }
+      } else {
+        if (tween) {
+          const t = Math.min(1, (performance.now() - tween.start) / tween.dur);
+          const e = ease(t);
+          camera.position.lerpVectors(tween.p0, tween.p1, e);
+          controls.target.lerpVectors(tween.t0, tween.t1, e);
+          if (t >= 1) tween = null;
+        }
+        controls.update();
+      }
+
+      renderer.render(scene, camera);
+      labels.render(scene, camera);
+      if (first) {
+        first = false;
+        setReady(true);
+      }
+    });
+
+    // ---------- Cleanup ----------
+    return () => {
+      renderer.setAnimationLoop(null);
+      ro.disconnect();
+      controls.dispose();
+      canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("pointercancel", onUp);
+      canvas.removeEventListener("dblclick", onDouble);
+      const keep = new Set<THREE.BufferGeometry>(sharedGeometries);
+      const geos = new Set<THREE.BufferGeometry>();
+      scene.traverse((o) => {
+        if (o instanceof THREE.Mesh && o.geometry.type === "PlaneGeometry") geos.add(o.geometry);
+      });
+      geos.forEach((g) => !keep.has(g) && g.dispose());
+      Object.values(materials).forEach((mat) => {
+        if (mat instanceof THREE.Material) mat.dispose();
+      });
+      Object.values(materials.floors).forEach((mat) => {
+        mat.map?.dispose();
+        mat.dispose();
+      });
+      renderer.dispose();
+      renderer.forceContextLoss();
+      view.replaceChildren();
+      apiRef.current = null;
+    };
+  }, [plan, land]);
+
+  // ---------- Fullscreen (CSS based, works on phones too) ----------
+  useEffect(() => {
+    if (!fullscreen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFullscreen(false);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [fullscreen]);
+
+  const api = () => apiRef.current;
+  const levelRooms = rooms.filter((r) => r.level === level);
+  const modeButtons: { id: Mode; label: string; icon: React.ElementType }[] = [
+    { id: "dollhouse", label: "Dollhouse", icon: Box },
+    { id: "walk", label: "Walk-through", icon: Footprints },
+    { id: "plan", label: "Floor plan", icon: LayoutGrid },
+  ];
+
+  return (
+    <div
+      ref={wrapRef}
+      tabIndex={0}
+      aria-label={`3D tour of ${title}`}
+      onKeyDown={(e) => {
+        const k = e.key.toLowerCase();
+        if (mode === "walk" && ["w", "a", "s", "d", "q", "e", "shift", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) {
+          e.preventDefault();
+          api()?.key(k, true);
+        }
+      }}
+      onKeyUp={(e) => api()?.key(e.key.toLowerCase(), false)}
+      onBlur={() => ["w", "a", "s", "d", "q", "e", "shift", "arrowup", "arrowdown", "arrowleft", "arrowright"].forEach((k) => api()?.key(k, false))}
+      className={`overflow-hidden bg-[#e7ecf0] outline-none select-none ${
+        fullscreen ? "fixed inset-0 z-[70]" : "relative h-full w-full rounded-2xl"
+      }`}
+    >
+      <div ref={viewRef} className="absolute inset-0" />
+
+      {!ready && !error && (
+        <div className="absolute inset-0 grid place-items-center bg-[#e7ecf0]">
+          <div className="flex flex-col items-center gap-3 text-sm font-medium text-ink/70">
+            <span className="size-10 animate-spin rounded-full border-4 border-gold/30 border-t-gold" />
+            Building your 3D home…
+          </div>
+        </div>
+      )}
+      {error && <div className="absolute inset-0 grid place-items-center p-6 text-center text-sm text-ink/70">{error}</div>}
+
+      {/* Top bar */}
+      <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
+        <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
+          <span className="rounded-full bg-ink/85 px-3 py-1.5 text-xs font-semibold text-white">{title}</span>
+          {levelNames.length > 1 &&
+            levelNames.map((name, i) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => api()?.setLevel(i)}
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold shadow-card ${level === i ? "bg-gold text-white" : "bg-white/95 text-ink"}`}
+              >
+                {name}
+              </button>
+            ))}
+        </div>
+        <div className="pointer-events-auto flex gap-1.5">
+          {rooms.length > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                setRoomsOpen((o) => !(o ?? (wrapRef.current?.clientWidth ?? 0) >= 640))
+              }
+              className="grid size-9 place-items-center rounded-full bg-white/95 shadow-card"
+              aria-label="Show or hide the room list"
+              aria-expanded={roomsOpen ?? undefined}
+            >
+              <List className="size-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => api()?.reset()}
+            className="grid size-9 place-items-center rounded-full bg-white/95 shadow-card"
+            aria-label="Reset view"
+          >
+            <RotateCcw className="size-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setFullscreen((f) => !f)}
+            className="grid size-9 place-items-center rounded-full bg-white/95 shadow-card"
+            aria-label={fullscreen ? "Exit full screen" : "Full screen"}
+          >
+            {fullscreen ? <Minimize2 className="size-4" /> : <Maximize2 className="size-4" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Room list */}
+      {roomsOpen !== false && levelRooms.length > 0 && (
+        <div
+          className={`absolute top-14 left-3 max-h-[calc(100%-9rem)] w-44 overflow-y-auto rounded-2xl bg-white/95 p-2 shadow-card ${
+            roomsOpen === null ? "hidden sm:block" : ""
+          }`}
+        >
+          <p className="px-2 pt-1 pb-1.5 text-[10px] font-bold tracking-widest text-muted uppercase">Jump to room</p>
+          {levelRooms.map((r) => (
+            <button
+              key={r.id}
+              type="button"
+              onClick={() => api()?.goToRoom(r.id)}
+              className={`block w-full rounded-lg px-2 py-1.5 text-left text-xs font-medium transition-colors ${
+                activeRoom === r.id ? "bg-ink text-white" : "text-ink hover:bg-cream"
+              }`}
+            >
+              {r.name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Walk controls */}
+      {mode === "walk" && (
+        <div className="absolute right-3 bottom-16 grid grid-cols-3 gap-1.5">
+          <PadButton apiRef={apiRef} axis="t" value={1} label="Turn left">
+            <RotateCcw className="size-4" />
+          </PadButton>
+          <PadButton apiRef={apiRef} axis="f" value={1} label="Walk forward">
+            <ArrowUp className="size-5" />
+          </PadButton>
+          <PadButton apiRef={apiRef} axis="t" value={-1} label="Turn right">
+            <RotateCw className="size-4" />
+          </PadButton>
+          <PadButton apiRef={apiRef} axis="s" value={-1} label="Step left">
+            <ArrowLeft className="size-5" />
+          </PadButton>
+          <PadButton apiRef={apiRef} axis="f" value={-1} label="Walk back">
+            <ArrowDown className="size-5" />
+          </PadButton>
+          <PadButton apiRef={apiRef} axis="s" value={1} label="Step right">
+            <ArrowRight className="size-5" />
+          </PadButton>
+        </div>
+      )}
+
+      {/* Mode switch + hint */}
+      <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-col items-center gap-2">
+        <p className="hidden rounded-full bg-ink/70 px-3 py-1 text-[11px] text-white sm:block">
+          {mode === "walk" && activeRoom ? `You are in: ${rooms.find((r) => r.id === activeRoom)?.name} · ` : ""}
+          {land && mode !== "walk" ? hints[mode].replace("a room to step inside", "the ground to stand there") : hints[mode]}
+        </p>
+        <div className="pointer-events-auto flex rounded-full bg-white/95 p-1 shadow-lift">
+          {modeButtons.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              onClick={() => api()?.setMode(b.id)}
+              aria-pressed={mode === b.id}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-semibold transition-colors sm:px-4 sm:text-sm ${
+                mode === b.id ? "bg-ink text-white" : "text-ink/75 hover:text-ink"
+              }`}
+            >
+              <b.icon className="size-4" />
+              {b.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

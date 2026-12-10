@@ -1,0 +1,324 @@
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { BadgeCheck, Box, Check, Mail, MapPin, MessageCircle, Phone, Star } from "lucide-react";
+import { FavoriteButton } from "@/components/FavoriteButton";
+import { FloorPlanDrawing } from "@/components/FloorPlanDrawing";
+import { LeadForm } from "@/components/LeadForm";
+import { ListingsMap } from "@/components/listings/ListingsMap";
+import { MortgageCalculator } from "@/components/MortgageCalculator";
+import { Gallery } from "@/components/property/Gallery";
+import { PropertyCard } from "@/components/PropertyCard";
+import { PropertyFacts } from "@/components/PropertyFacts";
+import { ShareButton } from "@/components/ShareButton";
+import { TourSection } from "@/components/tour/TourSection";
+import { getAgent } from "@/data/agents";
+import { getArea } from "@/data/areas";
+import { getProperty, properties } from "@/data/properties";
+import { shortMoney } from "@/lib/filters";
+import { formatDate, formatMoney, formatNumber, formatPrice, has3DTour, sqftToSqm, typeLabels } from "@/lib/format";
+import { similarProperties } from "@/lib/search";
+
+export function generateStaticParams() {
+  return properties.map((p) => ({ slug: p.slug }));
+}
+
+export async function generateMetadata({ params }: PageProps<"/properties/[slug]">): Promise<Metadata> {
+  const { slug } = await params;
+  const p = getProperty(slug);
+  if (!p) return { title: "Property not found" };
+  return {
+    title: `${p.title} – ${formatPrice(p)}`,
+    description: p.summary,
+    openGraph: { title: p.title, description: p.summary, images: [`${p.images[0]}?auto=format&fit=crop&w=1200&q=75`] },
+  };
+}
+
+export default async function PropertyPage({ params }: PageProps<"/properties/[slug]">) {
+  const { slug } = await params;
+  const p = getProperty(slug);
+  if (!p) notFound();
+
+  const agent = getAgent(p.agent);
+  const area = getArea(p.area);
+  const similar = similarProperties(p);
+  const tour = has3DTour(p);
+  const whatsapp = agent
+    ? `https://wa.me/${agent.whatsapp}?text=${encodeURIComponent(`Hi ${agent.name.split(" ")[0]}, I'm interested in ${p.title} (${p.address}).`)}`
+    : undefined;
+
+  const facts: [string, string][] = [
+    ["Type", typeLabels[p.type]],
+    ["Listing", p.purpose === "rent" ? "For rent" : "For sale"],
+    ["Status", p.status === "off-plan" ? "Off-plan" : "Ready to move in"],
+    [p.type === "land" ? "Plot size" : "Interior", `${formatNumber(p.sqft)} sq ft · ${formatNumber(sqftToSqm(p.sqft))} m²`],
+  ];
+  if (p.type !== "land" && p.purpose === "sale") facts.push(["Price per sq ft", formatMoney(Math.round(p.price / p.sqft))]);
+  if (p.yearBuilt) facts.push(["Year built", String(p.yearBuilt)]);
+  if (p.parking) facts.push(["Parking", `${p.parking} spaces`]);
+  if (p.land) facts.push(["Zoning", p.land.zoning]);
+  facts.push(["Listed", formatDate(p.listedOn)]);
+  facts.push(["Reference", p.slug.toUpperCase().slice(0, 12)]);
+
+  return (
+    <article className="pb-24 lg:pb-0">
+      {/* Breadcrumb */}
+      <div className="container-x pt-6 text-xs text-muted">
+        <Link href="/" className="hover:text-ink">
+          Home
+        </Link>{" "}
+        /{" "}
+        <Link href={`/properties?purpose=${p.purpose}`} className="hover:text-ink">
+          {p.purpose === "rent" ? "For rent" : "For sale"}
+        </Link>{" "}
+        / <span className="text-ink">{p.title}</span>
+      </div>
+
+      {/* Title */}
+      <header className="container-x flex flex-col gap-4 py-6 md:flex-row md:items-end md:justify-between">
+        <div>
+          <div className="mb-3 flex flex-wrap gap-2">
+            <span className="chip">{typeLabels[p.type]}</span>
+            <span className="chip">{p.purpose === "rent" ? "For rent" : "For sale"}</span>
+            {p.status === "off-plan" && <span className="chip border-gold text-gold-dark">Off-plan · {p.paymentPlan?.handover}</span>}
+            {tour && (
+              <span className="chip border-gold bg-gold text-white">
+                <Box className="size-3.5" /> 3D tour
+              </span>
+            )}
+          </div>
+          <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl">{p.title}</h1>
+          <p className="mt-2 flex items-center gap-1.5 text-muted">
+            <MapPin className="size-4" /> {p.address}
+            {area && <span>· {area.name}</span>}
+          </p>
+        </div>
+        <div className="flex items-center gap-3 md:flex-col md:items-end">
+          <p className="text-3xl font-bold tracking-tight">{formatPrice(p)}</p>
+          <div className="flex gap-2">
+            <ShareButton title={p.title} />
+            <FavoriteButton slug={p.slug} className="border border-line" />
+          </div>
+        </div>
+      </header>
+
+      <div className="container-x">
+        <Gallery images={p.images} title={p.title} has3D={tour} hasPlan={Boolean(p.floorPlan)} />
+      </div>
+
+      {/* 3D tour */}
+      {tour && (
+        <section id="tour" className="container-x scroll-mt-28 pt-14">
+          <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="eyebrow">Interactive 3D tour</p>
+              <h2 className="h-section mt-2">{p.land ? "Explore the plot in 3D" : "Walk through every room"}</h2>
+            </div>
+            <p className="max-w-md text-sm text-muted">
+              {p.land
+                ? "See the plot boundaries, the buildable area and road access from any angle."
+                : "Spin the whole home in dollhouse view, walk room to room at eye level, or switch to the floor plan."}
+            </p>
+          </div>
+          <TourSection plan={p.floorPlan} land={p.land} title={p.title} poster={p.images[1] ?? p.images[0]} matterportId={p.matterportId} />
+        </section>
+      )}
+
+      <div className="container-x grid gap-12 pt-14 lg:grid-cols-[minmax(0,1fr)_380px]">
+        {/* Main column */}
+        <div className="space-y-14">
+          <section>
+            <div className="card p-6">
+              <PropertyFacts p={p} size="lg" />
+              <dl className="mt-6 grid gap-x-8 gap-y-4 border-t border-line pt-6 sm:grid-cols-2">
+                {facts.map(([k, v]) => (
+                  <div key={k} className="flex justify-between gap-4 text-sm">
+                    <dt className="text-muted">{k}</dt>
+                    <dd className="text-right font-semibold">{v}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </section>
+
+          {p.paymentPlan && (
+            <section>
+              <h2 className="h-section text-2xl sm:text-3xl">Payment plan</h2>
+              <p className="mt-2 text-muted">
+                By {p.paymentPlan.developer} · Handover {p.paymentPlan.handover}
+              </p>
+              <div className="mt-5 grid gap-4 sm:grid-cols-3">
+                {[
+                  ["On booking", p.paymentPlan.onBooking],
+                  ["During construction", p.paymentPlan.duringConstruction],
+                  ["On handover", p.paymentPlan.onHandover],
+                ].map(([label, pct]) => (
+                  <div key={label as string} className="card p-5">
+                    <p className="font-serif text-4xl text-gold-dark">{pct}%</p>
+                    <p className="mt-1 font-semibold">{label}</p>
+                    <p className="text-sm text-muted">{formatMoney(Math.round((p.price * (pct as number)) / 100))}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          <section>
+            <h2 className="h-section text-2xl sm:text-3xl">About this property</h2>
+            <p className="mt-4 text-lg leading-relaxed">{p.summary}</p>
+            <div className="mt-4 space-y-4 leading-relaxed text-ink/80">
+              {p.description.map((d, i) => (
+                <p key={i}>{d}</p>
+              ))}
+            </div>
+          </section>
+
+          <section className="grid gap-8 sm:grid-cols-2">
+            <div>
+              <h3 className="mb-4 font-serif text-xl">Key features</h3>
+              <ul className="space-y-2.5">
+                {p.features.map((f) => (
+                  <li key={f} className="flex gap-2.5 text-sm">
+                    <Check className="mt-0.5 size-4 shrink-0 text-gold" /> {f}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {p.amenities.length > 0 && (
+              <div>
+                <h3 className="mb-4 font-serif text-xl">Amenities</h3>
+                <ul className="flex flex-wrap gap-2">
+                  {p.amenities.map((a) => (
+                    <li key={a} className="chip">
+                      {a}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+
+          {p.floorPlan && (
+            <section id="floorplan" className="scroll-mt-28">
+              <h2 className="h-section text-2xl sm:text-3xl">Floor plan</h2>
+              <p className="mt-2 mb-5 text-sm text-muted">Room sizes are approximate. Walls, doors and windows match the 3D tour.</p>
+              <FloorPlanDrawing plan={p.floorPlan} />
+            </section>
+          )}
+
+          <section id="location" className="scroll-mt-28">
+            <h2 className="h-section text-2xl sm:text-3xl">Location</h2>
+            <p className="mt-2 mb-5 flex items-center gap-1.5 text-sm text-muted">
+              <MapPin className="size-4" /> {p.address}
+              {area && ` · ${area.tagline}`}
+            </p>
+            <ListingsMap
+              center={{ lat: p.lat, lng: p.lng }}
+              zoom={14}
+              className="h-[360px]"
+              items={[
+                {
+                  slug: p.slug,
+                  title: p.title,
+                  priceLabel: formatPrice(p),
+                  pinLabel: shortMoney(p.price) + (p.purpose === "rent" ? "/mo" : ""),
+                  address: p.address,
+                  image: p.images[0],
+                  lat: p.lat,
+                  lng: p.lng,
+                },
+              ]}
+            />
+          </section>
+
+          {p.purpose === "sale" && (
+            <section>
+              <h2 className="h-section text-2xl sm:text-3xl">Mortgage calculator</h2>
+              <p className="mt-2 mb-5 text-sm text-muted">See what your monthly payment could look like.</p>
+              <MortgageCalculator initialPrice={p.price} />
+            </section>
+          )}
+        </div>
+
+        {/* Agent & enquiry */}
+        <aside id="enquire" className="scroll-mt-28">
+          <div className="card space-y-5 p-6 lg:sticky lg:top-32">
+            {agent && (
+              <div className="flex items-center gap-4">
+                <Image src={agent.photo} alt={agent.name} width={64} height={64} className="size-16 rounded-full object-cover" />
+                <div>
+                  <Link href={`/agents/${agent.slug}`} className="font-semibold hover:text-gold-dark">
+                    {agent.name}
+                  </Link>
+                  <p className="text-xs text-muted">{agent.title}</p>
+                  <p className="mt-1 flex items-center gap-1 text-xs font-semibold">
+                    <Star className="size-3.5 fill-gold text-gold" /> {agent.rating.toFixed(1)}
+                    <span className="font-normal text-muted">· {agent.dealsClosed} deals</span>
+                    <BadgeCheck className="size-3.5 text-success" />
+                  </p>
+                </div>
+              </div>
+            )}
+            {agent && (
+              <div className="grid grid-cols-3 gap-2">
+                <a href={`tel:${agent.phone.replace(/[^+\d]/g, "")}`} className="btn btn-outline flex-col gap-1 px-2 py-2.5 text-xs">
+                  <Phone className="size-4" /> Call
+                </a>
+                <a href={whatsapp} target="_blank" rel="noreferrer" className="btn btn-outline flex-col gap-1 px-2 py-2.5 text-xs">
+                  <MessageCircle className="size-4" /> WhatsApp
+                </a>
+                <a href={`mailto:${agent.email}?subject=${encodeURIComponent(p.title)}`} className="btn btn-outline flex-col gap-1 px-2 py-2.5 text-xs">
+                  <Mail className="size-4" /> Email
+                </a>
+              </div>
+            )}
+            <div className="border-t border-line pt-5">
+              <p className="mb-3 font-serif text-lg">Book a viewing</p>
+              <LeadForm
+                topic="viewing"
+                property={p.slug}
+                showViewing
+                defaultMessage={`Hi, I'm interested in ${p.title}. Please send me more details.`}
+                submitLabel="Request viewing"
+              />
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {/* Similar */}
+      <section className="container-x pt-20">
+        <h2 className="h-section mb-8">Similar properties</h2>
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {similar.map((s) => (
+            <PropertyCard key={s.slug} p={s} />
+          ))}
+        </div>
+      </section>
+
+      {/* Mobile action bar */}
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 p-3 backdrop-blur lg:hidden">
+        <div className="mx-auto flex max-w-xl items-center gap-2">
+          <div className="mr-auto min-w-0">
+            <p className="truncate text-sm font-bold">{formatPrice(p)}</p>
+            <p className="truncate text-xs text-muted">{p.title}</p>
+          </div>
+          {agent && (
+            <a href={`tel:${agent.phone.replace(/[^+\d]/g, "")}`} className="btn btn-outline px-3" aria-label="Call agent">
+              <Phone className="size-4" />
+            </a>
+          )}
+          {whatsapp && (
+            <a href={whatsapp} target="_blank" rel="noreferrer" className="btn btn-outline px-3" aria-label="WhatsApp agent">
+              <MessageCircle className="size-4" />
+            </a>
+          )}
+          <a href="#enquire" className="btn btn-gold">
+            Enquire
+          </a>
+        </div>
+      </div>
+    </article>
+  );
+}
