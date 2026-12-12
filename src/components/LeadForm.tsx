@@ -7,6 +7,7 @@ import { sendLead, type LeadState } from "@/app/actions";
 export function LeadForm({
   topic = "enquiry",
   property,
+  advisor,
   defaultMessage = "",
   showViewing = false,
   showAddress = false,
@@ -14,12 +15,17 @@ export function LeadForm({
 }: {
   topic?: "enquiry" | "viewing" | "valuation" | "contact";
   property?: string;
+  /** Advisor slug, so the lead email names the advisor (used on advisor profiles). */
+  advisor?: string;
   defaultMessage?: string;
   showViewing?: boolean;
   showAddress?: boolean;
   submitLabel?: string;
 }) {
-  const [state, action, pending] = useActionState<LeadState, FormData>(sendLead, null);
+  const [state, action, pending] = useActionState<LeadState, FormData>(
+    sendLead,
+    null,
+  );
 
   if (state?.ok) {
     return (
@@ -37,11 +43,32 @@ export function LeadForm({
     <form action={action} className="space-y-3" noValidate>
       <input type="hidden" name="topic" value={topic} />
       {property && <input type="hidden" name="property" value={property} />}
+      {advisor && <input type="hidden" name="advisor" value={advisor} />}
+      <div
+        aria-hidden="true"
+        className="absolute -left-[9999px] h-px w-px overflow-hidden"
+      >
+        <label htmlFor={`${topic}-company`}>Company</label>
+        <input
+          id={`${topic}-company`}
+          name="company"
+          tabIndex={-1}
+          autoComplete="off"
+        />
+      </div>
       <div>
         <label className="label" htmlFor={`${topic}-name`}>
           Full name
         </label>
-        <input id={`${topic}-name`} name="name" defaultValue={v.name} autoComplete="name" className="field" aria-invalid={Boolean(err.name)} required />
+        <input
+          id={`${topic}-name`}
+          name="name"
+          defaultValue={v.name}
+          autoComplete="name"
+          className="field"
+          aria-invalid={Boolean(err.name)}
+          required
+        />
         {err.name && <p className="mt-1 text-xs text-red-600">{err.name}</p>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -49,8 +76,18 @@ export function LeadForm({
           <label className="label" htmlFor={`${topic}-email`}>
             Email <span className="font-normal text-muted">(optional)</span>
           </label>
-          <input id={`${topic}-email`} name="email" defaultValue={v.email} type="email" autoComplete="email" className="field" aria-invalid={Boolean(err.email)} />
-          {err.email && <p className="mt-1 text-xs text-red-600">{err.email}</p>}
+          <input
+            id={`${topic}-email`}
+            name="email"
+            defaultValue={v.email}
+            type="email"
+            autoComplete="email"
+            className="field"
+            aria-invalid={Boolean(err.email)}
+          />
+          {err.email && (
+            <p className="mt-1 text-xs text-red-600">{err.email}</p>
+          )}
         </div>
         <div>
           <label className="label" htmlFor={`${topic}-phone`}>
@@ -68,7 +105,9 @@ export function LeadForm({
             aria-invalid={Boolean(err.phone)}
             required
           />
-          {err.phone && <p className="mt-1 text-xs text-red-600">{err.phone}</p>}
+          {err.phone && (
+            <p className="mt-1 text-xs text-red-600">{err.phone}</p>
+          )}
         </div>
       </div>
       {showAddress && (
@@ -92,7 +131,13 @@ export function LeadForm({
           <div className="grid grid-cols-3 gap-2 text-xs font-semibold">
             {["Site visit", "Video call", "Call me back"].map((opt, i) => (
               <label key={opt} className="cursor-pointer">
-                <input type="radio" name="viewing" value={opt} defaultChecked={v.viewing ? v.viewing === opt : i === 0} className="peer sr-only" />
+                <input
+                  type="radio"
+                  name="viewing"
+                  value={opt}
+                  defaultChecked={v.viewing ? v.viewing === opt : i === 0}
+                  className="peer sr-only"
+                />
                 <span className="block rounded-xl border border-line px-2 py-2.5 text-center transition peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white">
                   {opt}
                 </span>
@@ -105,13 +150,27 @@ export function LeadForm({
         <label className="label" htmlFor={`${topic}-message`}>
           Message
         </label>
-        <textarea id={`${topic}-message`} name="message" rows={3} defaultValue={v.message ?? defaultMessage} className="field resize-none" />
+        <textarea
+          id={`${topic}-message`}
+          name="message"
+          rows={3}
+          defaultValue={v.message ?? defaultMessage}
+          className="field resize-none"
+        />
       </div>
-      {state && !state.ok && <p className="text-sm text-red-600">{state.message}</p>}
-      <button type="submit" disabled={pending} className="btn btn-gold w-full py-3">
+      {state && !state.ok && (
+        <p className="text-sm text-red-600">{state.message}</p>
+      )}
+      <button
+        type="submit"
+        disabled={pending}
+        className="btn btn-gold w-full py-3"
+      >
         <Send className="size-4" /> {pending ? "Sending…" : submitLabel}
       </button>
-      <p className="text-center text-[11px] text-muted">We reply within one business hour. Your details are never shared.</p>
+      <p className="text-center text-[11px] text-muted">
+        We reply within one business hour. Your details are never shared.
+      </p>
     </form>
   );
 }

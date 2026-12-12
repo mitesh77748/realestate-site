@@ -85,7 +85,7 @@ export default async function AgentPage({ params }: PageProps<"/agents/[slug]">)
             <p className="font-serif text-lg">Talk to {a.name.split(" ")[0]}</p>
             <AgentContact agent={a} />
             <div className="border-t border-line pt-5">
-              <LeadForm topic="contact" defaultMessage={`Hi ${a.name.split(" ")[0]}, please call me back about buying or renting a property.`} submitLabel="Request a call back" />
+              <LeadForm topic="contact" advisor={a.slug} defaultMessage={`Hi ${a.name.split(" ")[0]}, please call me back about buying or renting a property.`} submitLabel="Request a call back" />
             </div>
           </div>
         </aside>

@@ -3,6 +3,18 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.9.0] – 2026-12-12 · Enquiries by email and CRM
+
+### Added
+- Every enquiry form (site visit, advisor call-back, contact, free valuation) now sends an email to your sales team through Resend: visitor, mobile, property with price and link, visit type, advisor, message, and one-tap Call / WhatsApp links. Replying goes to the visitor.
+- Option to copy the listing's advisor on each lead (`LEAD_CC_ADVISOR`).
+- Optional webhook (`LEAD_WEBHOOK_URL`) posts each lead as JSON to a CRM, Google Sheet, Zapier or Make, with an optional shared secret.
+- `.env.example` listing every setting; setup steps in the README.
+- Hidden spam-trap field that quietly drops simple bots.
+
+### Changed
+- If the email or CRM service is down, the visitor sees "Sorry, we couldn't send that just now. Please try again, or call or WhatsApp us." and the form keeps what they typed. With nothing set up, leads are still only logged, as before.
+
 ## [0.8.0] – 2026-12-12 · Launch readiness: SEO and checks
 
 ### Added

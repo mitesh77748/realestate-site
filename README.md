@@ -49,6 +49,17 @@ Needs Node 20+.
 
 **3D tours:** built automatically from each listing's floor plan. If a property has a real Matterport scan, set `matterportId` on the listing to show the scan instead.
 
+## Receiving enquiries (email and CRM)
+
+Every form (site visit, advisor call-back, contact, free valuation) goes through `src/app/actions.ts` and `src/lib/leads.ts`.
+
+1. **Email:** create a free account at [resend.com](https://resend.com), verify your domain, and create an API key.
+2. Copy `.env.example` to `.env.local` (or add the same values in your hosting dashboard, e.g. Vercel → Settings → Environment Variables) and fill in `RESEND_API_KEY`, `LEAD_EMAIL_TO` and `LEAD_EMAIL_FROM`. Set `LEAD_CC_ADVISOR=true` to copy the listing's advisor.
+3. **CRM or Google Sheet (optional):** set `LEAD_WEBHOOK_URL` to any address that accepts JSON: a Zapier/Make hook, a Google Apps Script web app, or your CRM's webhook.
+4. Restart the site.
+
+Each email names the visitor, mobile, the property with its price and link, the visit type, the advisor and the message, with one-tap Call and WhatsApp links, and replying goes straight to the visitor. If no service is set up, leads are only written to the server log. If a service is down, the visitor sees an error asking them to call or WhatsApp, and what they typed is kept. A hidden field quietly drops simple spam bots.
+
 ## Versions
 
 Every major change is a git tag with notes in [CHANGELOG.md](CHANGELOG.md). Run `git tag -n` to list them.
