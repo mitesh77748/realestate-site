@@ -43,3 +43,6 @@ next-env.d.ts
 
 # review screenshots
 /screenshots
+
+# WhatsApp opt-out list (personal data)
+/.data

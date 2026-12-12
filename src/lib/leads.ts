@@ -6,7 +6,8 @@ import { formatPrice } from "@/lib/format";
 import { site } from "@/lib/site";
 import { img } from "@/lib/images";
 import { renderEmail } from "@/lib/email";
-import { sendWhatsApp, whatsAppReady } from "@/lib/whatsapp";
+import { sendWhatsApp, waNumber, whatsAppReady } from "@/lib/whatsapp";
+import { isOptedOut } from "@/lib/optout";
 
 export type Lead = {
   topic: string;
@@ -479,7 +480,10 @@ const whatsAppSent: Sent = [];
 async function sendVisitorWhatsApp(lead: Lead) {
   const template = process.env.WHATSAPP_VISITOR_TEMPLATE;
   if (!whatsAppReady() || !template) return false;
-  if (!underLimit(whatsAppSent, lead.phone, 3, 200)) return false;
+  // Someone who replied STOP is skipped before the daily count, so it is not used up.
+  const to = waNumber(lead.phone);
+  if (!to || (await isOptedOut(to))) return false;
+  if (!underLimit(whatsAppSent, to, 3, 200)) return false;
   const p = lead.property ? getProperty(lead.property) : undefined;
   const advisor = getAgent(p?.agent ?? lead.advisor);
   const first =
@@ -492,7 +496,7 @@ async function sendVisitorWhatsApp(lead: Lead) {
       ? "Free valuation"
       : "A call back";
   const photo = p?.images[0] ?? img.mumbaiSkyline;
-  await sendWhatsApp(lead.phone, {
+  const result = await sendWhatsApp(lead.phone, {
     template,
     image:
       process.env.WHATSAPP_VISITOR_HEADER === "none"
@@ -508,7 +512,7 @@ async function sendVisitorWhatsApp(lead: Lead) {
       advisor ? `${advisor.name} (${advisor.phone})` : `the ${site.name} team`,
     ],
   });
-  return true;
+  return result === "sent";
 }
 
 /**

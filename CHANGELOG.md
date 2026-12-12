@@ -3,7 +3,16 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
-## [0.18.0] – 2026-12-12 · WhatsApp confirmation template
+## [0.19.0] – 2026-12-12 · WhatsApp STOP replies
+
+### Added
+- Webhook at `/api/whatsapp/webhook` for Meta. It checks Meta's signature (`WHATSAPP_APP_SECRET`), and when someone replies STOP (or unsubscribe, cancel, stop promotions, band, बंद) it records the number, sends one last confirmation and blocks all further templates to it. START allows messages again.
+- The opt-out list lives in `.data/whatsapp-optout.json` (not in git).
+
+### Fixed
+- A number that said STOP no longer uses up its daily message allowance.
+
+ – 2026-12-12 · WhatsApp confirmation template
 
 ### Changed
 - WhatsApp now goes only to the visitor, always through the approved template `enquiry_confirmation`: a photo of the home, then reference, home, price, what they asked for and advisor. Team alerts stay on email.

@@ -47,7 +47,7 @@ Sample values (Meta asks for these when you submit):
 ## Footer
 
 ```
-Aurelia Estates · RERA-registered homes
+Reply STOP to stop receiving messages
 ```
 
 ## Button
@@ -59,6 +59,24 @@ Add one **Call phone number** button (under "Call to action"):
 - **Phone number:** your office number
 
 The visitor taps it to call you in one go. The website doesn't send anything for this button, so it needs no code change.
+
+## STOP replies (protects your number)
+
+When someone replies **STOP** (also: unsubscribe, cancel, stop promotions, band, बंद), the website records the number, sends one last "you won't get more messages" reply, and never sends that number another template. **START** turns messages back on. Handling STOP quickly matters: people who can't stop messages block or report you, which lowers your number's quality rating.
+
+Set it up once the site is online (Meta must reach it over the internet):
+
+1. In `.env.local` / hosting settings, set `WHATSAPP_VERIFY_TOKEN` (any text you choose) and `WHATSAPP_APP_SECRET` (developers.facebook.com → your app → App settings → Basic → App secret).
+2. developers.facebook.com → your app → WhatsApp → **Configuration** → Webhook → **Edit**:
+   - Callback URL: `https://YOUR-SITE/api/whatsapp/webhook`
+   - Verify token: the same text as `WHATSAPP_VERIFY_TOKEN`
+3. Under Webhook fields, **Subscribe** to `messages`.
+
+The list of numbers that said STOP is kept in `.data/whatsapp-optout.json` on the server.
+
+## Category
+
+Meta currently shows this template as **Marketing**. A confirmation of the visitor's own enquiry is a Utility message, which costs less and is delivered more reliably. If you can, edit it and choose **Utility**; Meta decides in the end.
 
 ## Tips
 

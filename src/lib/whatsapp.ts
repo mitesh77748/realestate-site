@@ -1,4 +1,5 @@
 import { parsePhoneNumberFromString } from "libphonenumber-js/max";
+import { isOptedOut } from "@/lib/optout";
 
 /*
  * WhatsApp messages through Meta's official WhatsApp Cloud API, the only way that does not risk a
@@ -37,6 +38,8 @@ export async function sendWhatsApp(phone: string, msg: WhatsAppMessage) {
   const to = waNumber(phone);
   if (!token || !id) return "skipped" as const;
   if (!to) throw new Error(`not a valid WhatsApp number: ${phone}`);
+  // Never start a conversation with someone who replied STOP.
+  if ("template" in msg && (await isOptedOut(to))) return "opted-out" as const;
   const base = process.env.WHATSAPP_API_URL || "https://graph.facebook.com";
   const version = process.env.WHATSAPP_API_VERSION || "v23.0";
   const body =
