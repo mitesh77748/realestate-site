@@ -25,7 +25,11 @@ export function ShareButton({ title }: { title: string }) {
       className="grid size-10 place-items-center rounded-full border border-line bg-white hover:border-ink/30"
       aria-label={copied ? "Link copied" : "Share this property"}
     >
-      {copied ? <Check className="size-[18px] text-success" /> : <Share2 className="size-[18px]" />}
+      {copied ? (
+        <Check className="size-[18px] text-success" />
+      ) : (
+        <Share2 className="size-[18px]" />
+      )}
     </button>
   );
 }

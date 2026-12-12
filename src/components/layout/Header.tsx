@@ -4,6 +4,7 @@ import { nav, site } from "@/lib/site";
 import { Logo } from "./Logo";
 import { MobileMenu } from "./MobileMenu";
 import { SavedLink } from "./SavedLink";
+import { CompareLink } from "./CompareLink";
 
 export function Header() {
   return (
@@ -12,10 +13,16 @@ export function Header() {
         <div className="container-x flex h-9 items-center justify-between">
           <p>{site.hours} · Site visits in person or in 3D</p>
           <div className="flex items-center gap-5">
-            <a href={`tel:${site.phone.replace(/[^+\d]/g, "")}`} className="inline-flex items-center gap-1.5 hover:text-white">
+            <a
+              href={`tel:${site.phone.replace(/[^+\d]/g, "")}`}
+              className="inline-flex items-center gap-1.5 hover:text-white"
+            >
               <Phone className="size-3.5" /> {site.phone}
             </a>
-            <a href={`mailto:${site.email}`} className="inline-flex items-center gap-1.5 hover:text-white">
+            <a
+              href={`mailto:${site.email}`}
+              className="inline-flex items-center gap-1.5 hover:text-white"
+            >
               <Mail className="size-3.5" /> {site.email}
             </a>
           </div>
@@ -36,8 +43,12 @@ export function Header() {
             ))}
           </nav>
           <div className="flex items-center gap-2">
+            <CompareLink />
             <SavedLink />
-            <Link href="/sell" className="btn btn-primary hidden sm:inline-flex">
+            <Link
+              href="/sell"
+              className="btn btn-primary hidden sm:inline-flex"
+            >
               List your property
             </Link>
             <MobileMenu />

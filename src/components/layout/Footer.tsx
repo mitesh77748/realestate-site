@@ -55,7 +55,9 @@ export function Footer() {
         </div>
         {columns.map((col) => (
           <div key={col.title}>
-            <h3 className="mb-4 text-sm font-semibold text-white">{col.title}</h3>
+            <h3 className="mb-4 text-sm font-semibold text-white">
+              {col.title}
+            </h3>
             <ul className="space-y-2.5 text-sm">
               {col.links.map((l) => (
                 <li key={l.href}>
@@ -68,14 +70,20 @@ export function Footer() {
           </div>
         ))}
         <div>
-          <h3 className="mb-4 text-sm font-semibold text-white">Visit our office</h3>
+          <h3 className="mb-4 text-sm font-semibold text-white">
+            Visit our office
+          </h3>
           <ul className="space-y-3 text-sm">
             <li className="flex gap-2.5">
-              <MapPin className="mt-0.5 size-4 shrink-0 text-gold" /> {site.address}
+              <MapPin className="mt-0.5 size-4 shrink-0 text-gold" />{" "}
+              {site.address}
             </li>
             <li className="flex gap-2.5">
               <Phone className="mt-0.5 size-4 shrink-0 text-gold" />
-              <a href={`tel:${site.phone.replace(/[^+\d]/g, "")}`} className="hover:text-white">
+              <a
+                href={`tel:${site.phone.replace(/[^+\d]/g, "")}`}
+                className="hover:text-white"
+              >
                 {site.phone}
               </a>
             </li>
@@ -91,7 +99,8 @@ export function Footer() {
       <div className="border-t border-white/10">
         <div className="container-x flex flex-col gap-2 py-6 text-xs sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © <CopyrightYear /> {site.name}. All rights reserved. Prices, RERA numbers and listings shown are sample data.
+            © <CopyrightYear /> {site.name}. All rights reserved. Prices, RERA
+            numbers and listings shown are sample data.
           </p>
           <p>Listing photos: Unsplash. Sample 360° photos: Poly Haven (CC0).</p>
         </div>

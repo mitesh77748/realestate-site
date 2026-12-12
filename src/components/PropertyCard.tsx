@@ -5,10 +5,17 @@ import { getAgent } from "@/data/agents";
 import { getArea } from "@/data/areas";
 import { formatPrice, has3DTour, typeLabels } from "@/lib/format";
 import type { Property } from "@/lib/types";
+import { CompareButton } from "./CompareButton";
 import { FavoriteButton } from "./FavoriteButton";
 import { PropertyFacts } from "./PropertyFacts";
 
-export function PropertyCard({ p, priority = false }: { p: Property; priority?: boolean }) {
+export function PropertyCard({
+  p,
+  priority = false,
+}: {
+  p: Property;
+  priority?: boolean;
+}) {
   const agent = getAgent(p.agent);
   const area = getArea(p.area);
   const href = `/properties/${p.slug}`;
@@ -29,7 +36,9 @@ export function PropertyCard({ p, priority = false }: { p: Property; priority?: 
             {p.purpose === "rent" ? "For rent" : "For sale"}
           </span>
           {p.status === "off-plan" && (
-            <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-ink">Possession {p.possession}</span>
+            <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-ink">
+              Possession {p.possession}
+            </span>
           )}
           {has3DTour(p) && (
             <span className="inline-flex items-center gap-1 rounded-full bg-gold px-2.5 py-1 text-[11px] font-semibold text-white">
@@ -46,7 +55,10 @@ export function PropertyCard({ p, priority = false }: { p: Property; priority?: 
         <div>
           <p className="text-xl font-bold tracking-tight">{formatPrice(p)}</p>
           <h3 className="mt-1 line-clamp-1 font-serif text-lg">
-            <Link href={href} className="after:absolute after:inset-0 focus-visible:outline-none">
+            <Link
+              href={href}
+              className="after:absolute after:inset-0 focus-visible:outline-none"
+            >
               {p.title}
             </Link>
           </h3>
@@ -59,15 +71,24 @@ export function PropertyCard({ p, priority = false }: { p: Property; priority?: 
         <div className="mt-auto flex items-center justify-between border-t border-line pt-3 text-xs text-muted">
           <span className="inline-flex items-center gap-2">
             {agent && (
-              <Image src={agent.photo} alt="" width={24} height={24} className="size-6 rounded-full object-cover" />
+              <Image
+                src={agent.photo}
+                alt=""
+                width={24}
+                height={24}
+                className="size-6 rounded-full object-cover"
+              />
             )}
             {agent?.name}
           </span>
-          <span className="font-semibold text-ink/70">{typeLabels[p.type]}</span>
+          <span className="font-semibold text-ink/70">
+            {typeLabels[p.type]}
+          </span>
         </div>
       </div>
 
       <FavoriteButton slug={p.slug} className="absolute top-3 right-3 z-10" />
+      <CompareButton slug={p.slug} className="absolute top-14 right-3 z-10" />
     </article>
   );
 }

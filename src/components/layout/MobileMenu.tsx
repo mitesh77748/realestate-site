@@ -32,10 +32,17 @@ export function MobileMenu() {
                 {item.label}
               </Link>
             ))}
-            <Link href="/contact" onClick={() => setOpen(false)} className="rounded-xl px-3 py-3 text-base font-medium hover:bg-cream">
+            <Link
+              href="/contact"
+              onClick={() => setOpen(false)}
+              className="rounded-xl px-3 py-3 text-base font-medium hover:bg-cream"
+            >
               Contact
             </Link>
-            <a href={`tel:${site.phone.replace(/[^+\d]/g, "")}`} className="btn btn-gold mt-2">
+            <a
+              href={`tel:${site.phone.replace(/[^+\d]/g, "")}`}
+              className="btn btn-gold mt-2"
+            >
               <Phone className="size-4" /> Call {site.phone}
             </a>
           </nav>

@@ -3,7 +3,15 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
-## [0.20.0] – 2026-12-12 · Autoappy sends everything
+## [0.21.0] – 2026-12-12 · Buyer tools (from Lantern Homes)
+
+### Added
+- Compare up to 4 homes side by side at `/compare`: price per sq ft, sizes, floor, facing, possession, maintenance, parking, estimated EMI, RERA. The best value in each row is marked in gold. Scales button on every card and listing page; header icon shows the count.
+- Saved searches: "Save this search" on the listings page. The Saved page lists them with how many homes match and a "new" badge for listings added since.
+- "How much can I afford?" calculator on `/home-loan` (EMIs kept under 50% of take-home pay, RBI loan-to-value limits) with a link to homes in budget.
+- Sample partner-bank home loan rates table (replace with real offers).
+
+ – 2026-12-12 · Autoappy sends everything
 
 ### Changed
 - The website no longer sends email or WhatsApp itself. It posts each enquiry, email code and STOP/START reply to the Autoappy workflow "Website enquiry → emails + WhatsApp" (`LEAD_WEBHOOK_URL`). The field `kind` (lead / code / stop) picks the branch.

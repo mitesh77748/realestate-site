@@ -14,6 +14,7 @@ import {
   Star,
 } from "lucide-react";
 import { FavoriteButton } from "@/components/FavoriteButton";
+import { CompareButton } from "@/components/CompareButton";
 import { JsonLd } from "@/components/JsonLd";
 import { FloorPlanDrawing } from "@/components/FloorPlanDrawing";
 import { LeadForm } from "@/components/LeadForm";
@@ -258,6 +259,7 @@ export default async function PropertyPage({
               Enquire about this home
             </a>
             <ShareButton title={p.title} />
+            <CompareButton slug={p.slug} withLabel className="border border-line" />
             <FavoriteButton slug={p.slug} className="border border-line" />
           </div>
         </div>
