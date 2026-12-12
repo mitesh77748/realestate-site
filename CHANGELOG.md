@@ -3,6 +3,15 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.10.0] – 2026-12-12 · Enquiries say which home
+
+### Added
+- "Enquire about this home" button at the top of every listing and on the mobile bar. It jumps to the enquiry form.
+- Each enquiry sent to Autoappy now includes the home's name, price, area, address and link, plus the advisor's name, phone and email, and the sales address from `LEAD_EMAIL_TO`.
+
+### Changed
+- The enquiry email is laid out as a card: the home with a "View this home" button, the buyer's details, one-tap Call and Email buttons, and the advisor.
+
 ## [0.9.0] – 2026-12-12 · Enquiries by email and CRM
 
 ### Added

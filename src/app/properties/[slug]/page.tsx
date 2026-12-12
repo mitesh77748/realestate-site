@@ -253,7 +253,10 @@ export default async function PropertyPage({
               </p>
             )}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <a href="#enquire" className="btn btn-gold">
+              Enquire about this home
+            </a>
             <ShareButton title={p.title} />
             <FavoriteButton slug={p.slug} className="border border-line" />
           </div>
@@ -554,7 +557,7 @@ export default async function PropertyPage({
             </a>
           )}
           <a href="#enquire" className="btn btn-gold">
-            Enquire
+            Enquire about this home
           </a>
         </div>
       </div>

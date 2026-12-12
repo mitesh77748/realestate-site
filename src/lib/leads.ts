@@ -1,5 +1,6 @@
 import { getAgent } from "@/data/agents";
 import { getProperty } from "@/data/properties";
+import { getArea, cityOf } from "@/data/areas";
 import { formatPrice } from "@/lib/format";
 import { site } from "@/lib/site";
 
@@ -33,6 +34,31 @@ const esc = (s: string) =>
   );
 
 /** Turns a lead into an email subject, plain text and HTML, with the listing and advisor filled in. */
+/**
+ * What the webhook (Autoappy) receives: the enquiry plus the home it is about, so the flow can say
+ * which home the lead wants. Also the advisor and the sales address set in LEAD_EMAIL_TO.
+ */
+export function leadPayload(lead: Lead) {
+  const p = lead.property ? getProperty(lead.property) : undefined;
+  const advisor = getAgent(p?.agent ?? lead.advisor);
+  const area = p ? getArea(p.area) : undefined;
+  return {
+    ...lead,
+    homeTitle: p?.title ?? "",
+    homePrice: p ? formatPrice(p) : "",
+    homeAddress: p?.address ?? lead.address,
+    homeCity: p ? (cityOf(p.area)?.name ?? "") : "",
+    homeArea: area?.name ?? "",
+    homeUrl: p ? `${site.url}/properties/${p.slug}` : "",
+    advisorName: advisor?.name ?? "",
+    advisorPhone: advisor?.phone ?? "",
+    advisorEmail: advisor?.email ?? "",
+    salesEmail: process.env.LEAD_EMAIL_TO ?? "",
+    subject: describeLead(lead).subject,
+    source: site.url,
+  };
+}
+
 export function describeLead(lead: Lead) {
   const p = lead.property ? getProperty(lead.property) : undefined;
   const advisor = getAgent(p?.agent ?? lead.advisor);
@@ -132,7 +158,6 @@ async function sendEmail(lead: Lead) {
 async function sendWebhook(lead: Lead) {
   const url = process.env.LEAD_WEBHOOK_URL;
   if (!url) return "skipped" as const;
-  const { subject } = describeLead(lead);
   const res = await fetch(url, {
     method: "POST",
     headers: {
@@ -141,7 +166,7 @@ async function sendWebhook(lead: Lead) {
         ? { "X-Lead-Secret": process.env.LEAD_WEBHOOK_SECRET }
         : {}),
     },
-    body: JSON.stringify({ ...lead, subject, source: site.url }),
+    body: JSON.stringify(leadPayload(lead)),
     signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`webhook answered ${res.status}`);
