@@ -3,7 +3,24 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
-## [0.22.0] – 2026-12-12 · Valuation & locality guides (from Lantern Homes)
+## [0.23.0] – 2026-12-12 · Accounts (from Lantern Homes)
+
+### Added
+- Accounts at `/account/login` and `/account`: sign up with name, email, optional mobile and password; the email is confirmed with a 6-digit code (sent through Autoappy, or printed in the server log when Autoappy is off).
+- Log in, log out, forgot password (code by email), change password, optional two-step login (emailed code after the password), sign out on all other devices.
+- Saved homes, saved searches and tracked home values are kept in the account and follow you to any device.
+- "Your enquiries": every enquiry sent with the account's email is listed with its reference.
+- Download my data (JSON) and delete my account (asks for the password).
+- Optional "Continue with Google" when GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set.
+- Account icon in the header.
+
+### Security
+- Passwords stored only as scrypt hashes; common and short passwords refused.
+- Session in a signed, http-only cookie (30 days); changing the password signs out other devices.
+- Limits on login, code and sign-up attempts; account API refuses requests from other sites.
+- Accounts are saved in `.data/users.json` (not in git). Use a database before running on more than one server.
+
+ – 2026-12-12 · Valuation & locality guides (from Lantern Homes)
 
 ### Added
 - Instant valuation at `/valuation`: locality, type, carpet area, BHK, floor, age, facing, furnishing and parking give a price range, likely rent and the reasons behind the number, plus homes listed nearby. Linked from the Sell page.

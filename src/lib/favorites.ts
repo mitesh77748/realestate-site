@@ -46,3 +46,11 @@ export function toggleSaved(slug: string) {
   window.localStorage.setItem(KEY, JSON.stringify(next));
   window.dispatchEvent(new Event(EVENT));
 }
+
+/** Replaces the whole list (used when the account's saved homes are loaded). */
+export function setSaved(list: string[]) {
+  window.localStorage.setItem(KEY, JSON.stringify(list));
+  window.dispatchEvent(new Event(EVENT));
+}
+
+export const readSaved = () => read();

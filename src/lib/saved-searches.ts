@@ -53,3 +53,7 @@ export function markSeen(id: string, slugs: string[]) {
       ),
   );
 }
+
+/** Replaces the whole list (used when the account is loaded). */
+export const setSearches = (list: SavedSearch[]) => store.write(list);
+export const readSearches = () => store.read();

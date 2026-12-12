@@ -1,6 +1,15 @@
 "use server";
 
-import { canEmail, deliverLead, sendCode, type Lead } from "@/lib/leads";
+import {
+  canEmail,
+  deliverLead,
+  leadRef,
+  sendCode,
+  topicLabel,
+  type Lead,
+} from "@/lib/leads";
+import { getProperty } from "@/data/properties";
+import { recordEnquiry } from "@/lib/users";
 import { checkCode, newCode } from "@/lib/otp";
 import { checkEmail, checkPhone, formatPhone } from "@/lib/verify";
 
@@ -115,6 +124,15 @@ export async function sendLead(
   }
 
   const { ok, confirmed, whatsapp } = await deliverLead(lead);
+  if (ok && lead.email)
+    await recordEnquiry(lead.email, {
+      ref: leadRef(lead),
+      topic: topicLabel[lead.topic] ?? topicLabel.enquiry,
+      about:
+        (lead.property && getProperty(lead.property)?.title) ||
+        "General enquiry",
+      at: lead.receivedAt,
+    }).catch((e) => console.error("[account] could not save enquiry:", e));
   if (!ok) {
     const { name, email, phone, address, message, viewing } = lead;
     return {

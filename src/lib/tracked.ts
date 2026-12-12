@@ -38,3 +38,7 @@ export function trackHome(label: string, input: ValuationInput, value: number) {
 
 export const untrackHome = (id: string) =>
   store.write(store.read().filter((t) => t.id !== id));
+
+/** Replaces the whole list (used when the account is loaded). */
+export const setTracked = (list: TrackedHome[]) => store.write(list);
+export const readTracked = () => store.read();

@@ -25,7 +25,7 @@ export type Lead = {
 /** The placeholder address ends in .example; a link that cannot open makes mail look like spam. */
 const liveSite = !new URL(site.url).hostname.endsWith(".example");
 
-const topicLabel: Record<string, string> = {
+export const topicLabel: Record<string, string> = {
   viewing: "Site visit request",
   valuation: "Free valuation request",
   contact: "Call-back request",
@@ -293,11 +293,13 @@ export const canEmail = autoappyReady;
  * Asks Autoappy to email a visitor their 6-digit code. "limit" when this address (5 a day) or the
  * site (300 a day) has had too many, which protects the sending account from being used to flood people.
  */
-export async function sendCode(email: string, code: string) {
+export async function sendCode(
+  email: string,
+  code: string,
+  intro = "Enter this code on the website to confirm your email and send your enquiry. It works for 10 minutes.",
+) {
   if (!autoappyReady()) return "off" as const;
   if (!underLimit(codesSent, email, 5, 300)) return "limit" as const;
-  const intro =
-    "Enter this code on the website to confirm your email and send your enquiry. It works for 10 minutes.";
   await postToAutoappy({
     kind: "code",
     email,

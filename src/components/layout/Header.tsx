@@ -5,6 +5,7 @@ import { Logo } from "./Logo";
 import { MobileMenu } from "./MobileMenu";
 import { SavedLink } from "./SavedLink";
 import { CompareLink } from "./CompareLink";
+import { AccountLink } from "./AccountLink";
 
 export function Header() {
   return (
@@ -45,6 +46,7 @@ export function Header() {
           <div className="flex items-center gap-2">
             <CompareLink />
             <SavedLink />
+            <AccountLink />
             <Link
               href="/sell"
               className="btn btn-primary hidden sm:inline-flex"
