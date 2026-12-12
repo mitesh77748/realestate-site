@@ -3,7 +3,15 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
-## [0.21.0] – 2026-12-12 · Buyer tools (from Lantern Homes)
+## [0.22.0] – 2026-12-12 · Valuation & locality guides (from Lantern Homes)
+
+### Added
+- Instant valuation at `/valuation`: locality, type, carpet area, BHK, floor, age, facing, furnishing and parking give a price range, likely rent and the reasons behind the number, plus homes listed nearby. Linked from the Sell page.
+- Track a home's value: tracked homes appear on the Saved page with the value when tracked, today's estimate and a 5-year projection.
+- Locality guides at `/areas` and `/areas/[slug]`: price and rent per sq ft, yearly growth, rental yield, a 5-year price chart, liveability scores, commute times to the city's main hubs, highlights and listings. "Localities" added to the menu.
+- Sample market data in `src/data/market.ts` (replace with real deal data before launch).
+
+ – 2026-12-12 · Buyer tools (from Lantern Homes)
 
 ### Added
 - Compare up to 4 homes side by side at `/compare`: price per sq ft, sizes, floor, facing, possession, maintenance, parking, estimated EMI, RERA. The best value in each row is marked in gold. Scales button on every card and listing page; header icon shows the count.

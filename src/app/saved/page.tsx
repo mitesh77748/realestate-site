@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/PageHeader";
 import { PropertyCard } from "@/components/PropertyCard";
 import { SavedList } from "@/components/SavedList";
 import { SavedSearches } from "@/components/SavedSearches";
+import { TrackedHomes } from "@/components/TrackedHomes";
 import { properties } from "@/data/properties";
 
 export const metadata: Metadata = {
@@ -30,6 +31,12 @@ export default function SavedPage() {
             Saved searches
           </h2>
           <SavedSearches />
+        </section>
+        <section id="tracked" className="mt-16 scroll-mt-28">
+          <h2 className="h-section mb-6 text-2xl sm:text-3xl">
+            Homes you track
+          </h2>
+          <TrackedHomes />
         </section>
       </div>
     </>

@@ -19,7 +19,9 @@ const columns = [
     title: "Services",
     links: [
       { href: "/sell", label: "Sell or rent out your property" },
-      { href: "/sell#valuation", label: "Free valuation" },
+      { href: "/valuation", label: "Instant valuation" },
+      { href: "/areas", label: "Locality guides" },
+      { href: "/compare", label: "Compare homes" },
       { href: "/home-loan", label: "Home loan EMI calculator" },
       { href: "/agents", label: "Find an advisor" },
       { href: "/contact", label: "Contact us" },
