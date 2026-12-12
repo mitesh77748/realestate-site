@@ -10,7 +10,7 @@ export function Header() {
     <header className="sticky top-0 z-40">
       <div className="hidden bg-ink text-xs text-white/75 md:block">
         <div className="container-x flex h-9 items-center justify-between">
-          <p>{site.hours} · Viewings in person or in 3D</p>
+          <p>{site.hours} · Site visits in person or in 3D</p>
           <div className="flex items-center gap-5">
             <a href={`tel:${site.phone.replace(/[^+\d]/g, "")}`} className="inline-flex items-center gap-1.5 hover:text-white">
               <Phone className="size-3.5" /> {site.phone}

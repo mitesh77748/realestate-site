@@ -32,6 +32,7 @@ export function LeadForm({
   }
 
   const err = state?.errors ?? {};
+  const v = state?.values ?? {};
   return (
     <form action={action} className="space-y-3" noValidate>
       <input type="hidden" name="topic" value={topic} />
@@ -40,7 +41,7 @@ export function LeadForm({
         <label className="label" htmlFor={`${topic}-name`}>
           Full name
         </label>
-        <input id={`${topic}-name`} name="name" autoComplete="name" className="field" aria-invalid={Boolean(err.name)} required />
+        <input id={`${topic}-name`} name="name" defaultValue={v.name} autoComplete="name" className="field" aria-invalid={Boolean(err.name)} required />
         {err.name && <p className="mt-1 text-xs text-red-600">{err.name}</p>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -48,7 +49,7 @@ export function LeadForm({
           <label className="label" htmlFor={`${topic}-email`}>
             Email <span className="font-normal text-muted">(optional)</span>
           </label>
-          <input id={`${topic}-email`} name="email" type="email" autoComplete="email" className="field" aria-invalid={Boolean(err.email)} />
+          <input id={`${topic}-email`} name="email" defaultValue={v.email} type="email" autoComplete="email" className="field" aria-invalid={Boolean(err.email)} />
           {err.email && <p className="mt-1 text-xs text-red-600">{err.email}</p>}
         </div>
         <div>
@@ -58,6 +59,7 @@ export function LeadForm({
           <input
             id={`${topic}-phone`}
             name="phone"
+            defaultValue={v.phone}
             type="tel"
             inputMode="tel"
             autoComplete="tel"
@@ -72,20 +74,27 @@ export function LeadForm({
       {showAddress && (
         <div>
           <label className="label" htmlFor={`${topic}-address`}>
-            Property address
+            Property location
           </label>
-          <input id={`${topic}-address`} name="address" autoComplete="street-address" className="field" />
+          <input
+            id={`${topic}-address`}
+            name="address"
+            defaultValue={v.address}
+            autoComplete="street-address"
+            placeholder="Project / society, locality, city"
+            className="field"
+          />
         </div>
       )}
       {showViewing && (
         <fieldset>
           <legend className="label">I&apos;d like</legend>
           <div className="grid grid-cols-3 gap-2 text-xs font-semibold">
-            {["Site visit", "Video call", "Call me back"].map((v, i) => (
-              <label key={v} className="cursor-pointer">
-                <input type="radio" name="viewing" value={v} defaultChecked={i === 0} className="peer sr-only" />
+            {["Site visit", "Video call", "Call me back"].map((opt, i) => (
+              <label key={opt} className="cursor-pointer">
+                <input type="radio" name="viewing" value={opt} defaultChecked={v.viewing ? v.viewing === opt : i === 0} className="peer sr-only" />
                 <span className="block rounded-xl border border-line px-2 py-2.5 text-center transition peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white">
-                  {v}
+                  {opt}
                 </span>
               </label>
             ))}
@@ -96,7 +105,7 @@ export function LeadForm({
         <label className="label" htmlFor={`${topic}-message`}>
           Message
         </label>
-        <textarea id={`${topic}-message`} name="message" rows={3} defaultValue={defaultMessage} className="field resize-none" />
+        <textarea id={`${topic}-message`} name="message" rows={3} defaultValue={v.message ?? defaultMessage} className="field resize-none" />
       </div>
       {state && !state.ok && <p className="text-sm text-red-600">{state.message}</p>}
       <button type="submit" disabled={pending} className="btn btn-gold w-full py-3">

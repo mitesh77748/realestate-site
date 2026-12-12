@@ -39,5 +39,6 @@ export const nav = [
   { href: "/properties?category=commercial", label: "Commercial" },
   { href: "/properties?category=land", label: "Plots" },
   { href: "/sell", label: "Sell" },
+  { href: "/agents", label: "Advisors" },
   { href: "/home-loan", label: "Home Loan" },
 ] as const;

@@ -3,6 +3,20 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.6.0] – 2026-12-12 · Advisors, sell, contact & saved pages
+
+### Added
+- `/agents`: all advisors with rating, deals, localities, languages, and Call / WhatsApp / Email buttons. "Advisors" added to the main menu.
+- `/agents/[slug]`: advisor profile with bio, experience, their listings and a call-back form.
+- `/sell`: owner page explaining benefits (free valuation, photos and 3D tour, verified buyers, paperwork, pay on success), how it works, and a free valuation form at `/sell#valuation`.
+- `/contact`: call, WhatsApp, email, office hours (IST), head office and city desks with the local advisor.
+- `/saved`: shortlist of properties saved with the heart button, kept in the browser.
+- Friendly 404 page.
+- README with how to run the site and where to change brand, listings, advisors and photos.
+
+### Fixed
+- Enquiry forms no longer clear what the visitor typed when a field has an error.
+
 ## [0.5.0] – 2026-12-12 · India edition
 
 Based on research into how Indian portals such as 99acres, MagicBricks, Housing.com and NoBroker present listings.
