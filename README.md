@@ -1,36 +1,52 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Aurelia Estates – real estate website (India)
 
-## Getting Started
+A complete property website for Indian buyers, tenants, owners and NRIs: flats, villas, independent and row houses, new projects, offices, shops, warehouses and plots in Mumbai, Bengaluru, Pune, Gurugram, Hyderabad, Noida and Chennai. Every home can be explored in a 3D walk-through.
 
-First, run the development server:
+> All listings, project and builder names, RERA numbers, advisors, phone numbers and reviews are **sample data**. Replace them before going live.
+
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
+npm run build      # production build
+npm run lint
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Needs Node 20+.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Pages
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Page | What it does |
+| --- | --- |
+| `/` | Hero search (city, locality, type, budget, BHK), featured homes, 3D tour showcase, property types, new projects, top cities, advisors |
+| `/properties` | Search with filters in the URL (city, Buy/Rent, type, budget, BHK, possession, 3D only), grid or map view |
+| `/properties/[slug]` | Photos, 3D tour, RERA details, carpet/super area, payment plan, floor plan, map, EMI calculator, advisor contact and site-visit form |
+| `/projects` | New launches by city with builder, possession date, RERA number and payment plan |
+| `/home-loan` | EMI calculator (RBI loan-to-value caps) and home loan guide |
+| `/agents`, `/agents/[slug]` | Advisors and their profiles and listings |
+| `/sell` | Owner page with a free valuation form (`/sell#valuation`) |
+| `/contact` | Phone, WhatsApp, email, city desks and a message form |
+| `/saved` | Properties saved with the heart button (stored in the browser) |
 
-## Learn More
+## Where to change things
 
-To learn more about Next.js, take a look at the following resources:
+| What | File |
+| --- | --- |
+| Brand name, phone, WhatsApp, address, stats, menu | `src/lib/site.ts` |
+| Listings | `src/data/properties.ts` |
+| Cities and localities | `src/data/areas.ts` (and `cityOptions` in `src/lib/filters.ts`) |
+| Advisors | `src/data/agents.ts` |
+| Reviews | `src/data/testimonials.ts` |
+| Floor plans (drive the 3D tour and plan drawing) | `src/data/floorplans.ts` |
+| Photos | `src/lib/images.ts` |
+| Budget steps, property types | `src/lib/filters.ts`, `src/lib/format.ts` |
+| Colours and fonts | `src/app/globals.css` |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+**Enquiries:** every form posts to the server action in `src/app/actions.ts`. Today it only logs the lead; connect it to your CRM or email service before launch.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+**3D tours:** built automatically from each listing's floor plan. If a property has a real Matterport scan, set `matterportId` on the listing to show the scan instead.
 
-## Deploy on Vercel
+## Versions
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Every major change is a git tag with notes in [CHANGELOG.md](CHANGELOG.md). Run `git tag -n` to list them.
