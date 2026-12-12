@@ -45,6 +45,8 @@ Needs Node 20+.
 
 **Enquiries:** every form posts to the server action in `src/app/actions.ts`. Today it only logs the lead; connect it to your CRM or email service before launch.
 
+**360° photo tours:** homes open on a realistic 360° photo tour. The included rooms are CC0 sample photos from Poly Haven. For a real listing, shoot each room with a 360° camera (Insta360, Ricoh Theta or a phone app that saves 2:1 equirectangular JPGs), put the files in `public/tours/<listing>/`, and give the listing a `panoTour` with its rooms and door markers. See `src/lib/panoramas.ts`.
+
 **3D tours:** built automatically from each listing's floor plan. If a property has a real Matterport scan, set `matterportId` on the listing to show the scan instead.
 
 ## Versions

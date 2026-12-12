@@ -18,6 +18,7 @@ import { cityOf, getArea } from "@/data/areas";
 import { getProperty, properties } from "@/data/properties";
 import { shortMoney } from "@/lib/filters";
 import { formatCompactMoney, formatDate, formatMoney, formatNumber, formatPrice, has3DTour, sqftToSqm, sqYards, statusLabels, typeLabels } from "@/lib/format";
+import { panoTourFor } from "@/lib/panoramas";
 import { similarProperties } from "@/lib/search";
 
 export function generateStaticParams() {
@@ -44,7 +45,8 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
   const area = getArea(p.area);
   const city = cityOf(p.area);
   const similar = similarProperties(p);
-  const tour = has3DTour(p);
+  const pano = panoTourFor(p);
+  const tour = has3DTour(p) || Boolean(pano);
   const whatsapp = agent
     ? `https://wa.me/${agent.whatsapp}?text=${encodeURIComponent(`Hi ${agent.name.split(" ")[0]}, I'm interested in ${p.title} (${p.address}).`)}`
     : undefined;
@@ -137,16 +139,18 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
         <section id="tour" className="container-x scroll-mt-28 pt-14">
           <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="eyebrow">Interactive 3D tour</p>
+              <p className="eyebrow">{pano ? "Virtual tour · 360° photos & 3D" : "Interactive 3D tour"}</p>
               <h2 className="h-section mt-2">{p.land ? "Explore the plot in 3D" : "Walk through every room"}</h2>
             </div>
             <p className="max-w-md text-sm text-muted">
               {p.land
                 ? "See the plot boundaries, the buildable area and road access from any angle."
-                : "Spin the whole home in dollhouse view, walk room to room at eye level, or switch to the floor plan."}
+                : pano
+                  ? "Look around real 360° photos room by room, or switch to the 3D model for the dollhouse view and floor plan."
+                  : "Spin the whole home in dollhouse view, walk room to room at eye level, or switch to the floor plan."}
             </p>
           </div>
-          <TourSection plan={p.floorPlan} land={p.land} title={p.title} poster={p.images[1] ?? p.images[0]} matterportId={p.matterportId} />
+          <TourSection plan={p.floorPlan} land={p.land} title={p.title} poster={p.images[1] ?? p.images[0]} matterportId={p.matterportId} pano={pano} />
         </section>
       )}
 

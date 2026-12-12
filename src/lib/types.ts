@@ -137,6 +137,8 @@ export type Property = {
   listedOn: string; // ISO date
   floorPlan?: FloorPlan;
   land?: LandPlot;
+  /** Real 360° photos of this home. Homes without one show a sample photo tour. */
+  panoTour?: import("./panoramas").PanoTour;
   /** Optional Matterport model id when the client has a real 3D scan. */
   matterportId?: string;
   paymentPlan?: PaymentPlan;

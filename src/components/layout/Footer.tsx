@@ -93,7 +93,7 @@ export function Footer() {
           <p>
             © <CopyrightYear /> {site.name}. All rights reserved. Prices, RERA numbers and listings shown are sample data.
           </p>
-          <p>Listing photos: Unsplash (sample data).</p>
+          <p>Listing photos: Unsplash. Sample 360° photos: Poly Haven (CC0).</p>
         </div>
       </div>
     </footer>

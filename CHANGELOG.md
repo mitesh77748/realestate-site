@@ -3,6 +3,18 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.7.0] – 2026-12-12 · Realistic 360° photo tours
+
+### Added
+- Realistic 360° photo tours on home listings (apartments, penthouses, villas, independent and row houses):
+  - Look all around each room in real photos: drag, scroll or pinch to zoom, arrow keys; slow auto-rotate until you touch it.
+  - Door markers in the photo take you to the next room, with a fade between rooms. A room strip at the bottom jumps to any room.
+  - Full-screen mode, reset view, pause auto-rotate. Works on phones (touch and pinch, wider view in portrait).
+  - The next rooms preload in the background so moving between rooms is quick.
+- Homes now have a **360° photos | 3D model** switch. The tour opens on the realistic photos, and the 3D model (dollhouse, walk-through, floor plan) is one click away. Offices, shops, warehouses and plots keep the 3D model.
+- Two sample tours (apartment: living & dining with a balcony view, kitchen, bedroom, en-suite; villa: living room, kitchen & dining, master bedroom, bathroom), built from 7 CC0 photos from Poly Haven, resized to 4096×2048 (4.4 MB in total, in `public/tours/`). They carry a "Sample 360° photos, not this exact home" label.
+- A listing can have its own real tour: shoot each room with a 360° camera and set `panoTour` on the listing (see `src/lib/panoramas.ts`).
+
 ## [0.6.0] – 2026-12-12 · Advisors, sell, contact & saved pages
 
 ### Added
