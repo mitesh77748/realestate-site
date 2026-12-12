@@ -22,7 +22,7 @@ Copy exactly, including the `{{1}}`…`{{6}}`:
 ```
 Hello {{1}}, thank you for your enquiry! 🏡
 
-We have received your request, and your advisor will call you within one working hour.
+We have received your request, and your advisor will call you within one working day.
 
 📋 *Reference:* {{2}}
 🏠 *Home:* {{3}}
@@ -50,17 +50,15 @@ Sample values (Meta asks for these when you submit):
 Aurelia Estates · RERA-registered homes
 ```
 
-## Buttons (optional)
+## Button
 
-Add three **Quick reply** buttons. They suit every enquiry, whether the visitor asked for a site visit, a video call or a call back:
+Add one **Call phone number** button (under "Call to action"):
 
-| Button | What the visitor gets |
-|---|---|
-| `Call me now` | Your advisor calls them right away. |
-| `Send floor plan & price` | You reply with the floor plan and price sheet. |
-| `Show similar homes` | You send a few other homes in the same area and budget. |
+- **Button text:** `Call us`
+- **Country:** India (+91)
+- **Phone number:** your office number
 
-When the visitor taps one, it arrives in your WhatsApp inbox, and you can then message them freely for 24 hours.
+The visitor taps it to call you in one go. The website doesn't send anything for this button, so it needs no code change.
 
 ## Tips
 
