@@ -3,7 +3,16 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
-## [0.17.0] – 2026-12-12 · WhatsApp alerts
+## [0.18.0] – 2026-12-12 · WhatsApp confirmation template
+
+### Changed
+- WhatsApp now goes only to the visitor, always through the approved template `enquiry_confirmation`: a photo of the home, then reference, home, price, what they asked for and advisor. Team alerts stay on email.
+- The form says when the confirmation went out by email, WhatsApp or both.
+
+### Added
+- `docs/whatsapp-template.md`: the exact template to create in WhatsApp Manager, with a preview.
+
+ – 2026-12-12 · WhatsApp alerts
 
 ### Added
 - Each enquiry sends a WhatsApp message to your team (`LEAD_WHATSAPP_TO`) with the reference, name, mobile, home, visit type, advisor and message, through Meta's official WhatsApp Cloud API.

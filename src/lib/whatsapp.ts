@@ -12,7 +12,8 @@ import { parsePhoneNumberFromString } from "libphonenumber-js/max";
  */
 
 export type WhatsAppMessage =
-  { text: string } | { template: string; language?: string; params: string[] };
+  | { text: string }
+  | { template: string; language?: string; image?: string; params: string[] };
 
 export const whatsAppReady = () =>
   Boolean(process.env.WHATSAPP_TOKEN && process.env.WHATSAPP_PHONE_NUMBER_ID);
@@ -51,17 +52,29 @@ export async function sendWhatsApp(phone: string, msg: WhatsAppMessage) {
             language: {
               code: msg.language || process.env.WHATSAPP_TEMPLATE_LANG || "en",
             },
-            components: msg.params.length
-              ? [
-                  {
-                    type: "body",
-                    parameters: msg.params.map((p) => ({
-                      type: "text",
-                      text: clean(p),
-                    })),
-                  },
-                ]
-              : [],
+            components: [
+              ...(msg.image
+                ? [
+                    {
+                      type: "header",
+                      parameters: [
+                        { type: "image", image: { link: msg.image } },
+                      ],
+                    },
+                  ]
+                : []),
+              ...(msg.params.length
+                ? [
+                    {
+                      type: "body",
+                      parameters: msg.params.map((p) => ({
+                        type: "text",
+                        text: clean(p),
+                      })),
+                    },
+                  ]
+                : []),
+            ],
           },
         };
   const res = await fetch(`${base}/${version}/${id}/messages`, {
@@ -100,9 +113,12 @@ function hint(code?: number) {
     case 131030:
       return " – with a test number, add this phone as a recipient on the API Setup page.";
     case 131047:
-      return " – more than 24 hours since this person messaged you: set a template (WHATSAPP_TEAM_TEMPLATE / WHATSAPP_VISITOR_TEMPLATE).";
+      return " – more than 24 hours since this person messaged you, so only a template can be sent.";
     case 131026:
       return " – this number is not on WhatsApp or cannot receive messages.";
+    case 132000:
+    case 132012:
+      return " – the values do not match the template: it needs an image header and 6 body values (or set WHATSAPP_VISITOR_HEADER=none for a template without an image).";
     case 132001:
       return " – the template name or language does not exist or is not approved yet.";
     case 190:

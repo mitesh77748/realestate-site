@@ -114,7 +114,7 @@ export async function sendLead(
     }
   }
 
-  const { ok, confirmed } = await deliverLead(lead);
+  const { ok, confirmed, whatsapp } = await deliverLead(lead);
   if (!ok) {
     const { name, email, phone, address, message, viewing } = lead;
     return {
@@ -131,6 +131,13 @@ export async function sendLead(
       : "Thank you! An advisor will call you back within one working hour.";
   return {
     ok: true,
-    message: confirmed ? `${thanks} We've emailed you a confirmation.` : thanks,
+    message:
+      confirmed && whatsapp
+        ? `${thanks} We've sent you a confirmation by email and WhatsApp.`
+        : confirmed
+          ? `${thanks} We've emailed you a confirmation.`
+          : whatsapp
+            ? `${thanks} We've sent you a confirmation on WhatsApp.`
+            : thanks,
   };
 }

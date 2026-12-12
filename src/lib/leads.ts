@@ -4,6 +4,7 @@ import { getProperty } from "@/data/properties";
 import { getArea, cityOf } from "@/data/areas";
 import { formatPrice } from "@/lib/format";
 import { site } from "@/lib/site";
+import { img } from "@/lib/images";
 import { renderEmail } from "@/lib/email";
 import { sendWhatsApp, whatsAppReady } from "@/lib/whatsapp";
 
@@ -469,70 +470,43 @@ async function sendWebhook(lead: Lead) {
 
 const whatsAppSent: Sent = [];
 
-/** The home, visit and advisor of a lead, in a few words for WhatsApp. */
-function leadFacts(lead: Lead) {
-  const p = lead.property ? getProperty(lead.property) : undefined;
-  const advisor = getAgent(p?.agent ?? lead.advisor);
-  return {
-    label: topicLabel[lead.topic] ?? topicLabel.enquiry,
-    home: p
-      ? `${p.title} (${formatPrice(p)})`
-      : lead.address || "General enquiry",
-    advisor: advisor ? `${advisor.name}, ${advisor.phone}` : "",
-    first:
-      lead.name.match(/^\p{L}[\p{L}\p{M}'-]{0,29}(?=\s|$)/u)?.[0] ?? "there",
-  };
-}
-
 /**
- * WhatsApp alert to your team (LEAD_WHATSAPP_TO, comma-separated). Uses the template in
- * WHATSAPP_TEAM_TEMPLATE when set, with 6 values: reference, type, name, mobile, home, message.
- * Otherwise plain text, which Meta only delivers within 24 hours of that phone messaging you.
- */
-async function sendTeamWhatsApp(lead: Lead) {
-  const to = recipients(process.env.LEAD_WHATSAPP_TO);
-  if (!whatsAppReady() || !to.length) return "skipped" as const;
-  const f = leadFacts(lead);
-  const template = process.env.WHATSAPP_TEAM_TEMPLATE;
-  const values = [
-    leadRef(lead),
-    f.label,
-    lead.name,
-    lead.phone,
-    f.home,
-    lead.message || "-",
-  ];
-  const msg = template
-    ? { template, params: values }
-    : {
-        text: [
-          `*${f.label}* ${leadRef(lead)}`,
-          `Name: ${lead.name}`,
-          `Mobile: ${lead.phone}`,
-          `Email: ${lead.email}`,
-          `Home: ${f.home}`,
-          ...(lead.viewing ? [`Wants: ${lead.viewing}`] : []),
-          ...(f.advisor ? [`Advisor: ${f.advisor}`] : []),
-          `Message: ${lead.message || "-"}`,
-        ].join("\n"),
-      };
-  await Promise.all(to.map((n) => sendWhatsApp(n, msg)));
-  return "sent" as const;
-}
-
-/**
- * "We got your enquiry" on WhatsApp to the visitor, when WHATSAPP_VISITOR_TEMPLATE is set (a new
- * contact has never messaged you, so Meta requires a template). 4 values: first name, reference,
- * home, advisor. Never repeats their free text, and at most 3 a day per number.
+ * "We got your enquiry" on WhatsApp to the visitor, through the approved template named in
+ * WHATSAPP_VISITOR_TEMPLATE (README has its exact wording). Header: a photo of the home. Body, 6
+ * values: first name, reference, home, price, what they asked for, advisor. Never repeats their
+ * free text, and at most 3 a day per number.
  */
 async function sendVisitorWhatsApp(lead: Lead) {
   const template = process.env.WHATSAPP_VISITOR_TEMPLATE;
   if (!whatsAppReady() || !template) return false;
   if (!underLimit(whatsAppSent, lead.phone, 3, 200)) return false;
-  const f = leadFacts(lead);
+  const p = lead.property ? getProperty(lead.property) : undefined;
+  const advisor = getAgent(p?.agent ?? lead.advisor);
+  const first =
+    lead.name.match(/^\p{L}[\p{L}\p{M}'-]{0,29}(?=\s|$)/u)?.[0] ?? "there";
+  const asked = ["Site visit", "Video call", "Call me back"].includes(
+    lead.viewing,
+  )
+    ? lead.viewing
+    : lead.topic === "valuation"
+      ? "Free valuation"
+      : "A call back";
+  const photo = p?.images[0] ?? img.mumbaiSkyline;
   await sendWhatsApp(lead.phone, {
     template,
-    params: [f.first, leadRef(lead), f.home, f.advisor || site.name],
+    image:
+      process.env.WHATSAPP_VISITOR_HEADER === "none"
+        ? undefined
+        : `${photo}?auto=format&fm=jpg&fit=crop&w=1000&h=520&q=70`,
+    params: [
+      first,
+      leadRef(lead),
+      p?.title ??
+        (lead.topic === "valuation" ? "Your property" : "Your home search"),
+      p ? formatPrice(p) : "To be discussed",
+      asked,
+      advisor ? `${advisor.name} (${advisor.phone})` : `the ${site.name} team`,
+    ],
   });
   return true;
 }
@@ -544,10 +518,9 @@ async function sendVisitorWhatsApp(lead: Lead) {
  */
 export async function deliverLead(
   lead: Lead,
-): Promise<{ ok: boolean; confirmed: boolean }> {
+): Promise<{ ok: boolean; confirmed: boolean; whatsapp: boolean }> {
   const results = await Promise.allSettled([
     sendTeamEmail(lead),
-    sendTeamWhatsApp(lead),
     sendWebhook(lead),
   ]);
   const sent = results.filter(
@@ -559,14 +532,14 @@ export async function deliverLead(
   for (const f of failed) logFailure("delivery", f.reason);
   if (!sent && !failed.length) {
     console.warn(
-      "[lead] no email, WhatsApp or webhook set up – lead only logged:",
+      "[lead] no email or webhook set up – lead only logged:",
       lead.topic,
       lead.property || lead.address || "-",
     );
-    return { ok: true, confirmed: false };
+    return { ok: true, confirmed: false, whatsapp: false };
   }
-  if (!sent) return { ok: false, confirmed: false };
-  const [confirmed] = await Promise.all([
+  if (!sent) return { ok: false, confirmed: false, whatsapp: false };
+  const [confirmed, whatsapp] = await Promise.all([
     sendConfirmation(lead).catch((e) => {
       logFailure("confirmation", e);
       return false;
@@ -576,7 +549,7 @@ export async function deliverLead(
       return false;
     }),
   ]);
-  return { ok: true, confirmed };
+  return { ok: true, confirmed, whatsapp };
 }
 
 function logFailure(what: string, reason: unknown) {
