@@ -7,32 +7,38 @@ const money = new Intl.NumberFormat(site.locale, {
   maximumFractionDigits: 0,
 });
 
-const compactMoney = new Intl.NumberFormat(site.locale, {
-  style: "currency",
-  currency: site.currency,
-  notation: "compact",
-  maximumFractionDigits: 2,
-});
-
+/** Full rupee amount with Indian grouping: "₹4,25,00,000". */
 export function formatMoney(n: number) {
   return money.format(n);
 }
 
+const trim = (n: number) => n.toFixed(2).replace(/\.?0+$/, "");
+
+/** Short rupee amount the way Indian buyers read it: "₹4.25 Cr", "₹85 L", "₹45,000". */
 export function formatCompactMoney(n: number) {
-  return compactMoney.format(n);
+  if (n >= 1e7) return `₹${trim(n / 1e7)} Cr`;
+  if (n >= 1e5) return `₹${trim(n / 1e5)} L`;
+  return formatMoney(n);
 }
 
 export function formatNumber(n: number) {
   return new Intl.NumberFormat(site.locale).format(n);
 }
 
-/** "$4,250,000", "$4,200 /month" or "From $890,000". */
+/** "₹4.25 Cr", "₹45,000 /month" or "From ₹1.2 Cr". */
 export function formatPrice(p: Pick<Property, "price" | "purpose" | "status">) {
-  const base = formatMoney(p.price);
+  const base = formatCompactMoney(p.price);
   if (p.purpose === "rent") return `${base} /month`;
   if (p.status === "off-plan") return `From ${base}`;
   return base;
 }
+
+/** "3 BHK", "Studio". */
+export function bhk(beds: number) {
+  return beds === 0 ? "Studio" : `${beds} BHK`;
+}
+
+export const statusLabels = { ready: "Ready to move", "off-plan": "Under construction" } as const;
 
 export function formatDate(iso: string) {
   return new Intl.DateTimeFormat(site.locale, { day: "numeric", month: "short", year: "numeric" }).format(
@@ -42,14 +48,26 @@ export function formatDate(iso: string) {
 
 export const typeLabels: Record<PropertyType, string> = {
   villa: "Villa",
-  house: "House",
-  townhouse: "Townhouse",
+  house: "Independent House",
+  townhouse: "Row House",
   apartment: "Apartment",
   penthouse: "Penthouse",
-  office: "Office",
-  retail: "Retail",
+  office: "Office Space",
+  retail: "Shop / Showroom",
   warehouse: "Warehouse",
-  land: "Land",
+  land: "Plot",
+};
+
+export const typePlurals: Record<PropertyType, string> = {
+  villa: "Villas",
+  house: "Independent houses",
+  townhouse: "Row houses",
+  apartment: "Apartments",
+  penthouse: "Penthouses",
+  office: "Office spaces",
+  retail: "Shops & showrooms",
+  warehouse: "Warehouses",
+  land: "Plots",
 };
 
 export type Category = "residential" | "commercial" | "land";
@@ -68,6 +86,11 @@ export function categoryOf(type: PropertyType): Category {
 
 export function sqftToSqm(sqft: number) {
   return Math.round(sqft * 0.092903);
+}
+
+/** Square yards ("gaj"), common for plots in NCR and Hyderabad. */
+export function sqYards(sqft: number) {
+  return Math.round(sqft / 9);
 }
 
 export function acres(sqft: number) {

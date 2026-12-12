@@ -3,6 +3,25 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.5.0] – 2026-12-12 · India edition
+
+Based on research into how Indian portals such as 99acres, MagicBricks, Housing.com and NoBroker present listings.
+
+### Changed
+- Whole site switched to India: prices in ₹ with lakh/crore ("₹1.35 Cr", "₹85 L", "₹75,000 /month"), Indian number grouping, +91 phone numbers and an Indian office address.
+- 19 sample listings in 7 cities and 15 real localities: Mumbai (Worli, Powai, Kharghar, BKC, Bhiwandi), Bengaluru (Whitefield, Sarjapur Road), Pune (Hinjewadi, Baner), Gurugram (Golf Course Road, Dwarka Expressway), Hyderabad (Gachibowli, Kokapet), Noida (Sector 150) and Chennai (OMR). Project and builder names are fictional, marked "(sample)", and RERA numbers are placeholders ending in XXXX.
+- Indian listing details: BHK, RERA carpet area and super built-up area, price per sq ft (carpet), RERA number with a "verify on your state RERA site" note, possession date, builder, floor, facing, furnishing, maintenance, and security deposit for rentals. Plots show sq ft and sq yd.
+- "Off-plan" is now "Under construction / New launch". Payment plans are construction-linked (for example 10:80:10) and end "On possession".
+- Search: city dropdown, search by locality, project or builder, BHK filter, ₹ budget steps from 25 L to 20 Cr (rent ₹15K to ₹5 L), and a Plots tab. Indian property types: Independent House, Row House, Office Space, Shop / Showroom, Plot.
+- Home page: Indian hero, "Explore homes across India" city tiles, RERA-registered projects, NRI-friendly text, and Indian advisors and testimonials (placeholders).
+- EMI calculator in ₹: 8.5% default rate, 20-year tenure, and minimum down payment following RBI loan-to-value caps (10 / 20 / 25%).
+- Enquiry form: a mobile number is required and checked as an Indian 10-digit mobile number (NRIs can enter +country code). Email is optional. Visit options: Site visit, Video call, Call me back.
+- 3D tour and floor plan: room sizes in sq ft. The plot view shows feet and sq yd, and setbacks scale to small plots (such as 40×60 ft).
+
+### Added
+- `/projects`: new launches grouped by city, with builder, possession date, RERA number and payment plan.
+- `/home-loan`: EMI calculator and a "before you apply" guide (down payment, documents, floating rates, tax benefits).
+
 ## [0.4.0] – 2026-12-10 · Property page & 3D home tour
 
 ### Added

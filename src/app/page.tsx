@@ -21,10 +21,10 @@ import { HeroSearch } from "@/components/home/HeroSearch";
 import { PropertyCard } from "@/components/PropertyCard";
 import { SectionHeading } from "@/components/SectionHeading";
 import { agents } from "@/data/agents";
-import { areas } from "@/data/areas";
+import { areas, cities } from "@/data/areas";
 import { properties } from "@/data/properties";
 import { testimonials } from "@/data/testimonials";
-import { formatPrice } from "@/lib/format";
+import { bhk, formatPrice } from "@/lib/format";
 import { img } from "@/lib/images";
 import { site } from "@/lib/site";
 import type { PropertyType } from "@/lib/types";
@@ -33,26 +33,29 @@ const typeTiles: { type: PropertyType; label: string; icon: React.ElementType }[
   { type: "villa", label: "Villas", icon: House },
   { type: "apartment", label: "Apartments", icon: Building2 },
   { type: "penthouse", label: "Penthouses", icon: Hotel },
-  { type: "townhouse", label: "Townhouses", icon: Building },
-  { type: "office", label: "Offices", icon: Building2 },
-  { type: "retail", label: "Retail", icon: Store },
+  { type: "house", label: "Independent houses", icon: House },
+  { type: "townhouse", label: "Row houses", icon: Building },
+  { type: "office", label: "Office spaces", icon: Building2 },
+  { type: "retail", label: "Shops & showrooms", icon: Store },
   { type: "warehouse", label: "Warehouses", icon: Warehouse },
-  { type: "land", label: "Land", icon: LandPlot },
+  { type: "land", label: "Plots", icon: LandPlot },
 ];
 
 export default function Home() {
   const featured = properties.filter((p) => p.featured).slice(0, 6);
   const projects = properties.filter((p) => p.status === "off-plan").slice(0, 3);
-  const tourHome = properties.find((p) => p.slug === "casa-solana-coral-gables") ?? properties[0];
-  const areaCounts = new Map(areas.map((a) => [a.slug, properties.filter((p) => p.area === a.slug).length]));
+  const tourHome = properties.find((p) => p.slug === "amaya-villas-sarjapur-4bhk") ?? properties[0];
+  const cityCounts = new Map(
+    cities.map((c) => [c.slug, properties.filter((p) => areas.find((a) => a.slug === p.area)?.city === c.slug).length]),
+  );
 
   return (
     <>
       {/* ---------- Hero ---------- */}
       <section className="relative isolate overflow-hidden bg-ink">
         <Image
-          src={img.villaDusk}
-          alt="Modern villa at dusk"
+          src={img.mumbaiSkyline}
+          alt="Mumbai skyline"
           fill
           priority
           sizes="100vw"
@@ -61,12 +64,12 @@ export default function Home() {
         <div className="absolute inset-0 -z-10 bg-gradient-to-b from-ink/70 via-ink/30 to-ink/80" />
         <div className="container-x flex min-h-[640px] flex-col justify-center gap-8 py-20">
           <div className="max-w-3xl text-white">
-            <p className="eyebrow text-gold">Miami · Buy · Rent · Invest</p>
+            <p className="eyebrow text-gold">Mumbai · Bengaluru · Pune · Gurugram · Hyderabad · Noida · Chennai</p>
             <h1 className="h-display mt-4 text-white">
-              Find a home you can step inside <em className="text-gold not-italic">before</em> you visit.
+              Find your dream home in India. Step inside <em className="text-gold not-italic">before</em> you visit.
             </h1>
             <p className="mt-5 max-w-xl text-lg text-white/80">
-              Villas, apartments, offices and land, every one with photos, floor plans and a walk-through 3D tour.
+              RERA-registered projects, ready-to-move flats, villas, offices and plots, with photos, floor plans and a walk-through 3D tour.
             </p>
           </div>
           <HeroSearch areaNames={areas.map((a) => a.name)} />
@@ -75,10 +78,10 @@ export default function Home() {
               <Box className="size-4" /> Homes with 3D tours
             </Link>
             <Link href="/projects" className="btn btn-ghost-light py-1.5">
-              <TrendingUp className="size-4" /> Off-plan launches
+              <TrendingUp className="size-4" /> New launches
             </Link>
             <Link href="/properties?category=land" className="btn btn-ghost-light py-1.5">
-              <LandPlot className="size-4" /> Land for sale
+              <LandPlot className="size-4" /> Plots for sale
             </Link>
           </div>
         </div>
@@ -101,7 +104,7 @@ export default function Home() {
         <SectionHeading
           eyebrow="Featured"
           title="Hand-picked properties"
-          text="Our agents' favourite listings this month, across every type and budget."
+          text="Hand-picked by our advisors this month, across every city and budget."
           link={{ href: "/properties", label: "View all properties" }}
         />
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -118,7 +121,7 @@ export default function Home() {
             <p className="eyebrow">New · 3D home tours</p>
             <h2 className="h-section mt-3 text-white">Walk through every room, from your sofa.</h2>
             <p className="mt-4 text-lg text-white/70">
-              Pick a home and step inside. See the layout from above, walk room to room, and check the size of every space before you book a viewing.
+              Pick a home and step inside. See the layout from above, walk room to room, and check the size of every space before you book a site visit, even from abroad.
             </p>
             <ul className="mt-8 space-y-4">
               {[
@@ -156,7 +159,7 @@ export default function Home() {
       {/* ---------- Browse by type ---------- */}
       <section className="container-x py-20">
         <SectionHeading eyebrow="All property types" title="What are you looking for?" />
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
           {typeTiles.map((t) => {
             const count = properties.filter((p) => p.type === t.type).length;
             return (
@@ -182,9 +185,9 @@ export default function Home() {
       <section className="bg-cream py-20">
         <div className="container-x">
           <SectionHeading
-            eyebrow="Off-plan"
+            eyebrow="RERA-registered"
             title="New projects & launches"
-            text="Reserve early at launch prices with flexible payment plans."
+            text="Book early at launch prices with construction-linked payment plans."
             link={{ href: "/projects", label: "All new projects" }}
           />
           <div className="grid gap-6 lg:grid-cols-3">
@@ -193,13 +196,15 @@ export default function Home() {
                 <div className="relative aspect-[16/10]">
                   <Image src={p.images[0]} alt={p.title} fill sizes="(min-width: 1024px) 33vw, 100vw" className="object-cover" />
                   <span className="absolute top-3 left-3 rounded-full bg-white px-3 py-1 text-xs font-semibold">
-                    Handover {p.paymentPlan?.handover}
+                    Possession {p.possession ?? p.paymentPlan?.handover}
                   </span>
                 </div>
                 <div className="space-y-3 p-5">
                   <div>
                     <h3 className="font-serif text-xl group-hover:text-gold-dark">{p.title}</h3>
-                    <p className="text-sm text-muted">{p.paymentPlan?.developer}</p>
+                    <p className="text-sm text-muted">
+                      {p.paymentPlan?.developer} · {bhk(p.beds)}
+                    </p>
                   </div>
                   <p className="text-lg font-bold">{formatPrice(p)}</p>
                   {p.paymentPlan && (
@@ -215,7 +220,7 @@ export default function Home() {
                       </span>
                     </div>
                   )}
-                  <p className="text-xs text-muted">Booking · During construction · On handover</p>
+                  <p className="text-xs text-muted">Booking · Construction-linked · On possession</p>
                 </div>
               </Link>
             ))}
@@ -226,15 +231,15 @@ export default function Home() {
       {/* ---------- Neighbourhoods ---------- */}
       <section className="container-x py-20">
         <SectionHeading
-          eyebrow="Neighbourhood guides"
-          title={`Explore ${site.city}`}
-          text="From waterfront towers to leafy family streets, find the area that fits your life."
+          eyebrow="Top cities"
+          title="Explore homes across India"
+          text="From sea-facing towers in Mumbai to gated villas in Bengaluru, find the city and locality that fit your life."
         />
         <div className="grid auto-rows-[220px] grid-cols-2 gap-4 md:grid-cols-4">
-          {areas.slice(0, 7).map((a, i) => (
+          {cities.map((a, i) => (
             <Link
               key={a.slug}
-              href={`/properties?q=${encodeURIComponent(a.name)}`}
+              href={`/properties?city=${a.slug}`}
               className={`group relative overflow-hidden rounded-2xl ${i === 0 ? "col-span-2 row-span-2" : ""}`}
             >
               <Image src={a.image} alt={a.name} fill sizes={i === 0 ? "50vw" : "25vw"} className="object-cover transition-transform duration-700 group-hover:scale-105" />
@@ -242,7 +247,12 @@ export default function Home() {
               <div className="absolute inset-x-0 bottom-0 p-5 text-white">
                 <p className={`font-serif ${i === 0 ? "text-3xl" : "text-xl"}`}>{a.name}</p>
                 <p className="text-sm text-white/75">
-                  {a.tagline} · {areaCounts.get(a.slug)} listings
+                  {areas
+                    .filter((x) => x.city === a.slug)
+                    .slice(0, 2)
+                    .map((x) => x.name)
+                    .join(" · ")}{" "}
+                  · {cityCounts.get(a.slug)} listings
                 </p>
               </div>
             </Link>
@@ -255,8 +265,8 @@ export default function Home() {
         <div className="grid gap-6 md:grid-cols-3">
           {[
             { icon: KeyRound, title: "Buy or rent", text: "Search every listing with smart filters, maps and 3D tours.", href: "/properties", cta: "Start searching" },
-            { icon: TrendingUp, title: "Sell or let", text: "Get a free valuation and reach serious buyers fast.", href: "/sell", cta: "Get a valuation" },
-            { icon: Calculator, title: "Plan your budget", text: "See your monthly payment before you fall in love.", href: "/mortgage", cta: "Mortgage calculator" },
+            { icon: TrendingUp, title: "Sell or rent out", text: "Get a free valuation and reach verified buyers and tenants fast.", href: "/sell", cta: "Get a valuation" },
+            { icon: Calculator, title: "Plan your home loan", text: "See your monthly EMI before you fall in love with a home.", href: "/home-loan", cta: "EMI calculator" },
           ].map((s) => (
             <Link key={s.title} href={s.href} className="group card p-8 transition hover:shadow-lift">
               <s.icon className="size-8 text-gold" />
@@ -272,7 +282,7 @@ export default function Home() {
 
       {/* ---------- Testimonials ---------- */}
       <section className="container-x py-20">
-        <SectionHeading eyebrow="Client stories" title="Trusted by buyers, sellers & businesses" />
+        <SectionHeading eyebrow="Client stories" title="Trusted by families, NRIs & businesses" />
         <div className="grid gap-6 md:grid-cols-3">
           {testimonials.map((t, i) => (
             <figure key={i} className="card flex flex-col p-8">
@@ -292,8 +302,8 @@ export default function Home() {
         <div className="container-x">
           <SectionHeading
             eyebrow="Our team"
-            title="Agents who know every street"
-            link={{ href: "/agents", label: "Meet all agents" }}
+            title="Advisors who know every locality"
+            link={{ href: "/agents", label: "Meet all advisors" }}
           />
           <div className="grid grid-cols-2 gap-6 md:grid-cols-4">
             {agents.slice(0, 4).map((a) => (
@@ -312,18 +322,18 @@ export default function Home() {
       {/* ---------- CTA ---------- */}
       <section className="container-x pt-20">
         <div className="relative isolate overflow-hidden rounded-3xl bg-ink px-8 py-14 text-white sm:px-14">
-          <Image src={img.villaPool} alt="" fill sizes="100vw" className="-z-10 object-cover opacity-30" />
+          <Image src={img.inVillaPool} alt="" fill sizes="100vw" className="-z-10 object-cover opacity-30" />
           <div className="max-w-2xl">
-            <h2 className="h-section text-white">Thinking of selling or letting?</h2>
+            <h2 className="h-section text-white">Want to sell or rent out your property?</h2>
             <p className="mt-4 text-lg text-white/75">
-              Get a free, no-obligation valuation from a local expert within 24 hours.
+              Get a free, no-obligation valuation from a local expert within 24 hours. No brokerage until the deal is done.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link href="/sell#valuation" className="btn btn-gold">
                 Get my free valuation
               </Link>
               <Link href="/contact" className="btn btn-ghost-light">
-                Talk to an agent
+                Talk to an advisor
               </Link>
             </div>
           </div>

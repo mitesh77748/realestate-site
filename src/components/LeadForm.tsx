@@ -46,16 +46,26 @@ export function LeadForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className="label" htmlFor={`${topic}-email`}>
-            Email
+            Email <span className="font-normal text-muted">(optional)</span>
           </label>
-          <input id={`${topic}-email`} name="email" type="email" autoComplete="email" className="field" aria-invalid={Boolean(err.email)} required />
+          <input id={`${topic}-email`} name="email" type="email" autoComplete="email" className="field" aria-invalid={Boolean(err.email)} />
           {err.email && <p className="mt-1 text-xs text-red-600">{err.email}</p>}
         </div>
         <div>
           <label className="label" htmlFor={`${topic}-phone`}>
-            Phone
+            Mobile number
           </label>
-          <input id={`${topic}-phone`} name="phone" type="tel" autoComplete="tel" className="field" aria-invalid={Boolean(err.phone)} />
+          <input
+            id={`${topic}-phone`}
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder="+91 98XXX XXXXX"
+            className="field"
+            aria-invalid={Boolean(err.phone)}
+            required
+          />
           {err.phone && <p className="mt-1 text-xs text-red-600">{err.phone}</p>}
         </div>
       </div>
@@ -71,7 +81,7 @@ export function LeadForm({
         <fieldset>
           <legend className="label">I&apos;d like</legend>
           <div className="grid grid-cols-3 gap-2 text-xs font-semibold">
-            {["In-person viewing", "Video call", "More details"].map((v, i) => (
+            {["Site visit", "Video call", "Call me back"].map((v, i) => (
               <label key={v} className="cursor-pointer">
                 <input type="radio" name="viewing" value={v} defaultChecked={i === 0} className="peer sr-only" />
                 <span className="block rounded-xl border border-line px-2 py-2.5 text-center transition peer-checked:border-ink peer-checked:bg-ink peer-checked:text-white">

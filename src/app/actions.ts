@@ -3,6 +3,8 @@
 export type LeadState = { ok: boolean; message: string; errors?: Partial<Record<"name" | "email" | "phone", string>> } | null;
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Indian mobile (+91 / 0 optional, starts 6–9) or any international number with a + prefix. */
+const INDIAN_MOBILE = /^(?:(?:\+91|91|0)?[6-9]\d{9}|\+(?!91)\d{7,15})$/;
 
 /**
  * Receives every enquiry, viewing request and valuation request.
@@ -24,18 +26,18 @@ export async function sendLead(_prev: LeadState, form: FormData): Promise<LeadSt
 
   const errors: NonNullable<LeadState>["errors"] = {};
   if (lead.name.length < 2) errors.name = "Please enter your name.";
-  if (!EMAIL.test(lead.email)) errors.email = "Please enter a valid email.";
-  if (lead.phone && lead.phone.replace(/\D/g, "").length < 7) errors.phone = "Please check the phone number.";
+  if (lead.email && !EMAIL.test(lead.email)) errors.email = "Please enter a valid email.";
+  if (!INDIAN_MOBILE.test(lead.phone.replace(/[\s-]/g, ""))) errors.phone = "Please enter a 10-digit mobile number (NRIs: include your country code).";
   if (Object.keys(errors).length) return { ok: false, message: "Please fix the highlighted fields.", errors };
 
   // Placeholder delivery: logged on the server until a CRM / email service is connected.
-  console.info("[lead]", lead.topic, lead.property || lead.address || "-", lead.email);
+  console.info("[lead]", lead.topic, lead.property || lead.address || "-", lead.phone);
 
   return {
     ok: true,
     message:
       lead.topic === "valuation"
         ? "Thank you! A local expert will call you within 24 hours with your valuation."
-        : "Thank you! An agent will get back to you within one business hour.",
+        : "Thank you! An advisor will call you back within one working hour.",
   };
 }

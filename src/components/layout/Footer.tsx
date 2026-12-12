@@ -11,17 +11,17 @@ const columns = [
       { href: "/properties?purpose=rent", label: "Homes for rent" },
       { href: "/projects", label: "New projects" },
       { href: "/properties?category=commercial", label: "Commercial" },
-      { href: "/properties?category=land", label: "Land" },
+      { href: "/properties?category=land", label: "Plots" },
       { href: "/properties?tour=3d", label: "3D home tours" },
     ],
   },
   {
     title: "Services",
     links: [
-      { href: "/sell", label: "Sell or let your property" },
+      { href: "/sell", label: "Sell or rent out your property" },
       { href: "/sell#valuation", label: "Free valuation" },
-      { href: "/mortgage", label: "Mortgage calculator" },
-      { href: "/agents", label: "Find an agent" },
+      { href: "/home-loan", label: "Home loan EMI calculator" },
+      { href: "/agents", label: "Find an advisor" },
       { href: "/contact", label: "Contact us" },
     ],
   },
@@ -91,7 +91,7 @@ export function Footer() {
       <div className="border-t border-white/10">
         <div className="container-x flex flex-col gap-2 py-6 text-xs sm:flex-row sm:items-center sm:justify-between">
           <p>
-            © <CopyrightYear /> {site.name}. All rights reserved. Equal Housing Opportunity.
+            © <CopyrightYear /> {site.name}. All rights reserved. Prices, RERA numbers and listings shown are sample data.
           </p>
           <p>Listing photos: Unsplash (sample data).</p>
         </div>

@@ -3,7 +3,7 @@
 import { usePathname, useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Box, LayoutGrid, Map as MapIcon, Search, SlidersHorizontal, X } from "lucide-react";
-import { bedOptions, rentPriceSteps, salePriceSteps, shortMoney, toQuery, typeOptions } from "@/lib/filters";
+import { bedOptions, cityOptions, rentPriceSteps, salePriceSteps, shortMoney, toQuery, typeOptions } from "@/lib/filters";
 import type { SearchFilters } from "@/lib/search";
 
 type Props = {
@@ -67,13 +67,26 @@ export function ListingFilters({ filters, view, count }: Props) {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search area, address or name — press Enter"
+            placeholder="Locality, project or builder — press Enter"
             className="field pl-10"
             aria-label="Search location or keyword"
           />
         </form>
 
         <div className="grid grid-cols-2 gap-2 sm:flex">
+          <select
+            value={filters.city ?? ""}
+            onChange={(e) => apply({ city: e.target.value || undefined })}
+            className="field col-span-2 sm:w-36"
+            aria-label="City"
+          >
+            <option value="">All cities</option>
+            {cityOptions.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
           <select
             value={filters.category ?? ""}
             onChange={(e) => apply({ category: (e.target.value || undefined) as SearchFilters["category"] })}
@@ -83,7 +96,7 @@ export function ListingFilters({ filters, view, count }: Props) {
             <option value="">All categories</option>
             <option value="residential">Residential</option>
             <option value="commercial">Commercial</option>
-            <option value="land">Land</option>
+            <option value="land">Plots</option>
           </select>
           <select
             value={filters.type ?? ""}
@@ -109,7 +122,7 @@ export function ListingFilters({ filters, view, count }: Props) {
       {more && (
         <div className="card mt-3 grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-6">
           <label>
-            <span className="label">Min price</span>
+            <span className="label">Min budget</span>
             <select value={filters.minPrice ?? ""} onChange={(e) => apply({ minPrice: Number(e.target.value) || undefined })} className="field">
               <option value="">No min</option>
               {prices.map((p) => (
@@ -120,7 +133,7 @@ export function ListingFilters({ filters, view, count }: Props) {
             </select>
           </label>
           <label>
-            <span className="label">Max price</span>
+            <span className="label">Max budget</span>
             <select value={filters.maxPrice ?? ""} onChange={(e) => apply({ maxPrice: Number(e.target.value) || undefined })} className="field">
               <option value="">No max</option>
               {prices.map((p) => (
@@ -131,12 +144,12 @@ export function ListingFilters({ filters, view, count }: Props) {
             </select>
           </label>
           <label>
-            <span className="label">Bedrooms</span>
+            <span className="label">BHK</span>
             <select value={filters.beds ?? ""} onChange={(e) => apply({ beds: Number(e.target.value) || undefined })} className="field">
               <option value="">Any</option>
               {bedOptions.map((b) => (
                 <option key={b} value={b}>
-                  {b}+
+                  {b}+ BHK
                 </option>
               ))}
             </select>
@@ -153,7 +166,7 @@ export function ListingFilters({ filters, view, count }: Props) {
             </select>
           </label>
           <label>
-            <span className="label">Completion</span>
+            <span className="label">Possession</span>
             <select
               value={filters.status ?? ""}
               onChange={(e) => apply({ status: (e.target.value || undefined) as SearchFilters["status"] })}
@@ -161,7 +174,7 @@ export function ListingFilters({ filters, view, count }: Props) {
             >
               <option value="">Any</option>
               <option value="ready">Ready to move</option>
-              <option value="off-plan">Off-plan</option>
+              <option value="off-plan">Under construction</option>
             </select>
           </label>
           <div className="flex flex-col justify-end gap-2">
@@ -200,7 +213,7 @@ export function ListingFilters({ filters, view, count }: Props) {
               <option value="newest">Newest</option>
               <option value="price-asc">Price: low to high</option>
               <option value="price-desc">Price: high to low</option>
-              <option value="size">Largest</option>
+              <option value="size">Largest carpet area</option>
             </select>
           </label>
           <div className="flex rounded-full border border-line p-1">

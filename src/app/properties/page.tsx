@@ -6,24 +6,27 @@ import { ListingFilters } from "@/components/listings/ListingFilters";
 import { ListingsMap, type MapItem } from "@/components/listings/ListingsMap";
 import { PropertyCard } from "@/components/PropertyCard";
 import { shortMoney } from "@/lib/filters";
-import { formatPrice, typeLabels } from "@/lib/format";
+import { formatPrice, typePlurals } from "@/lib/format";
 import { parseFilters, searchProperties, type SearchFilters } from "@/lib/search";
 import { site } from "@/lib/site";
+import { cities } from "@/data/areas";
 
 export const metadata: Metadata = {
   title: "Properties for sale & rent",
-  description: `Search homes, apartments, commercial property and land in ${site.city}. Filter by price, size and 3D tours.`,
+  description: `Search flats, villas, new projects, commercial property and plots across ${site.country}. Filter by city, budget, BHK and 3D tours.`,
 };
 
 function headingFor(f: SearchFilters) {
   let what = "Properties";
-  if (f.type) what = `${typeLabels[f.type]}${f.type === "land" ? "" : "s"}`;
+  if (f.type) what = typePlurals[f.type];
   else if (f.category === "commercial") what = "Commercial properties";
-  else if (f.category === "land") what = "Land";
+  else if (f.category === "land") what = "Plots";
   else if (f.category === "residential") what = "Homes";
-  if (f.status === "off-plan") what = `Off-plan ${what.toLowerCase()}`;
+  if (f.status === "off-plan") what = `New projects – ${what.toLowerCase()}`;
+  if (f.status === "ready") what = `Ready-to-move ${what.toLowerCase()}`;
   const purpose = f.purpose === "rent" ? " for rent" : f.purpose === "sale" ? " for sale" : "";
-  const where = f.q ? ` matching “${f.q}”` : ` in ${site.city}`;
+  const city = cities.find((c) => c.slug === f.city)?.name;
+  const where = f.q ? ` matching “${f.q}”` : ` in ${city ?? site.country}`;
   return `${what}${purpose}${where}`;
 }
 
@@ -61,13 +64,13 @@ async function Listings({ searchParams }: Pick<PageProps<"/properties">, "search
           <div className="card mt-8 flex flex-col items-center gap-3 px-6 py-20 text-center">
             <SearchX className="size-10 text-gold" />
             <h2 className="font-serif text-2xl">No properties match these filters</h2>
-            <p className="max-w-md text-muted">Try a wider price range or a different area, or ask an agent to tell you about new listings first.</p>
+            <p className="max-w-md text-muted">Try a wider price range or a different area, or ask an advisor to tell you about new launches first.</p>
             <div className="mt-2 flex gap-2">
               <Link href="/properties" className="btn btn-primary">
                 Clear all filters
               </Link>
               <Link href="/contact" className="btn btn-outline">
-                Ask an agent
+                Ask an advisor
               </Link>
             </div>
           </div>

@@ -29,7 +29,7 @@ export function PropertyCard({ p, priority = false }: { p: Property; priority?: 
             {p.purpose === "rent" ? "For rent" : "For sale"}
           </span>
           {p.status === "off-plan" && (
-            <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-ink">Off-plan</span>
+            <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-ink">Possession {p.possession}</span>
           )}
           {has3DTour(p) && (
             <span className="inline-flex items-center gap-1 rounded-full bg-gold px-2.5 py-1 text-[11px] font-semibold text-white">

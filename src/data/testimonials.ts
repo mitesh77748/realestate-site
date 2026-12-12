@@ -2,20 +2,18 @@
 export const testimonials = [
   {
     quote:
-      "We walked through the villa in 3D three times before flying in. When we finally visited, it felt like coming home. The team handled everything.",
+      "We live in Dubai and bought our Bengaluru flat without flying down. The 3D walk-through and the RERA checks gave us full confidence.",
     name: "Sample client",
-    detail: "Bought a villa in Coral Gables",
+    detail: "NRI buyer, 3 BHK in Whitefield",
   },
   {
-    quote:
-      "Clear numbers, honest advice and a smooth lease. We moved our whole office in under a month.",
+    quote: "Clear numbers, honest advice and a smooth lease. We moved our whole team into the new office in under a month.",
     name: "Sample client",
-    detail: "Leased an office in Brickell",
+    detail: "Leased an office in Gurugram",
   },
   {
-    quote:
-      "They sold our townhouse in nine days, above asking price. The photos and the 3D tour made all the difference.",
+    quote: "They sold our Pune flat in three weeks at the price we wanted, and handled the loan closure and registration for us.",
     name: "Sample client",
-    detail: "Sold a townhouse in Coconut Grove",
+    detail: "Sold a 2 BHK in Baner",
   },
 ];

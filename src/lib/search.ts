@@ -1,11 +1,12 @@
 import { properties } from "@/data/properties";
-import { areas } from "@/data/areas";
+import { areas, cities } from "@/data/areas";
 import { categoryTypes, has3DTour, type Category } from "./format";
 import type { Property, PropertyType } from "./types";
 
 export type SearchFilters = {
   purpose?: "sale" | "rent";
   category?: Category;
+  city?: string;
   type?: PropertyType;
   q?: string;
   minPrice?: number;
@@ -32,7 +33,9 @@ export function parseFilters(params: RawParams): SearchFilters {
   const type = one(params.type);
   const status = one(params.status);
   const sort = one(params.sort);
+  const city = one(params.city);
   return {
+    city: city && cities.some((c) => c.slug === city) ? city : undefined,
     purpose: purpose === "sale" || purpose === "rent" ? purpose : undefined,
     category: category === "residential" || category === "commercial" || category === "land" ? category : undefined,
     type: type && Object.values(categoryTypes).flat().includes(type as PropertyType) ? (type as PropertyType) : undefined,
@@ -49,8 +52,9 @@ export function parseFilters(params: RawParams): SearchFilters {
 
 function matchesText(p: Property, q: string) {
   const needle = q.toLowerCase();
-  const areaName = areas.find((a) => a.slug === p.area)?.name ?? "";
-  return [p.title, p.address, areaName, p.area, p.type].some((s) => s.toLowerCase().includes(needle));
+  const area = areas.find((a) => a.slug === p.area);
+  const cityName = cities.find((c) => c.slug === area?.city)?.name ?? "";
+  return [p.title, p.address, area?.name ?? "", cityName, p.area, p.type, p.builder ?? ""].some((s) => s.toLowerCase().includes(needle));
 }
 
 export function searchProperties(f: SearchFilters, list: Property[] = properties) {
@@ -58,6 +62,7 @@ export function searchProperties(f: SearchFilters, list: Property[] = properties
     if (f.purpose && p.purpose !== f.purpose) return false;
     if (f.category && !categoryTypes[f.category].includes(p.type)) return false;
     if (f.type && p.type !== f.type) return false;
+    if (f.city && areas.find((a) => a.slug === p.area)?.city !== f.city) return false;
     if (f.status && p.status !== f.status) return false;
     if (f.q && !matchesText(p, f.q)) return false;
     if (f.minPrice && p.price < f.minPrice) return false;

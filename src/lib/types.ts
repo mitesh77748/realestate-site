@@ -92,12 +92,15 @@ export type Agent = {
 export type Area = {
   slug: string;
   name: string;
+  /** City slug, e.g. "mumbai". */
+  city: string;
   tagline: string;
   image: string;
   lat: number;
   lng: number;
 };
 
+/** Construction-linked payment plan, in percent of the price. */
 export type PaymentPlan = {
   onBooking: number;
   duringConstruction: number;
@@ -137,4 +140,20 @@ export type Property = {
   /** Optional Matterport model id when the client has a real 3D scan. */
   matterportId?: string;
   paymentPlan?: PaymentPlan;
+  /** India-specific listing details (shown when present). */
+  builder?: string;
+  /** RERA registration number of the project. */
+  rera?: string;
+  /** "Ready to move" or a month, e.g. "Dec 2028". */
+  possession?: string;
+  /** Super built-up area in sq ft (sqft above is RERA carpet area). */
+  superArea?: number;
+  facing?: "North" | "South" | "East" | "West" | "North-East" | "North-West" | "South-East" | "South-West";
+  /** e.g. "14 of 32". */
+  floor?: string;
+  furnishing?: "Unfurnished" | "Semi-furnished" | "Fully furnished";
+  /** Monthly maintenance in rupees. */
+  maintenance?: number;
+  /** Security deposit in rupees (rentals). */
+  deposit?: number;
 };

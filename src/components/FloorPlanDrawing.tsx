@@ -23,7 +23,7 @@ export function FloorPlanDrawing({ plan }: { plan: FloorPlan }) {
           <figure key={name} className="card p-4">
             <figcaption className="mb-2 flex items-baseline justify-between px-1">
               <span className="font-semibold">{name}</span>
-              <span className="text-xs text-muted">≈ {Math.round(totalArea)} m² indoor</span>
+              <span className="text-xs text-muted">≈ {Math.round(totalArea * 10.764).toLocaleString("en-IN")} sq ft indoor</span>
             </figcaption>
             <svg viewBox={vb} className="h-auto w-full" role="img" aria-label={`Floor plan: ${name}`}>
               {rooms.map((r) => (

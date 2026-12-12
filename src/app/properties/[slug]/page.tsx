@@ -2,22 +2,22 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BadgeCheck, Box, Check, Mail, MapPin, MessageCircle, Phone, Star } from "lucide-react";
+import { BadgeCheck, Box, Check, Mail, MapPin, MessageCircle, Phone, ShieldCheck, Star } from "lucide-react";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { FloorPlanDrawing } from "@/components/FloorPlanDrawing";
 import { LeadForm } from "@/components/LeadForm";
 import { ListingsMap } from "@/components/listings/ListingsMap";
-import { MortgageCalculator } from "@/components/MortgageCalculator";
+import { EmiCalculator } from "@/components/MortgageCalculator";
 import { Gallery } from "@/components/property/Gallery";
 import { PropertyCard } from "@/components/PropertyCard";
 import { PropertyFacts } from "@/components/PropertyFacts";
 import { ShareButton } from "@/components/ShareButton";
 import { TourSection } from "@/components/tour/TourSection";
 import { getAgent } from "@/data/agents";
-import { getArea } from "@/data/areas";
+import { cityOf, getArea } from "@/data/areas";
 import { getProperty, properties } from "@/data/properties";
 import { shortMoney } from "@/lib/filters";
-import { formatDate, formatMoney, formatNumber, formatPrice, has3DTour, sqftToSqm, typeLabels } from "@/lib/format";
+import { formatCompactMoney, formatDate, formatMoney, formatNumber, formatPrice, has3DTour, sqftToSqm, sqYards, statusLabels, typeLabels } from "@/lib/format";
 import { similarProperties } from "@/lib/search";
 
 export function generateStaticParams() {
@@ -42,6 +42,7 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
 
   const agent = getAgent(p.agent);
   const area = getArea(p.area);
+  const city = cityOf(p.area);
   const similar = similarProperties(p);
   const tour = has3DTour(p);
   const whatsapp = agent
@@ -51,15 +52,25 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
   const facts: [string, string][] = [
     ["Type", typeLabels[p.type]],
     ["Listing", p.purpose === "rent" ? "For rent" : "For sale"],
-    ["Status", p.status === "off-plan" ? "Off-plan" : "Ready to move in"],
-    [p.type === "land" ? "Plot size" : "Interior", `${formatNumber(p.sqft)} sq ft · ${formatNumber(sqftToSqm(p.sqft))} m²`],
+    ["Status", p.possession && p.status === "off-plan" ? `Under construction · possession ${p.possession}` : statusLabels[p.status]],
   ];
-  if (p.type !== "land" && p.purpose === "sale") facts.push(["Price per sq ft", formatMoney(Math.round(p.price / p.sqft))]);
+  if (p.type === "land") {
+    facts.push(["Plot area", `${formatNumber(p.sqft)} sq ft · ${formatNumber(sqYards(p.sqft))} sq yd · ${formatNumber(sqftToSqm(p.sqft))} m²`]);
+  } else {
+    facts.push(["Carpet area", `${formatNumber(p.sqft)} sq ft · ${formatNumber(sqftToSqm(p.sqft))} m²`]);
+    if (p.superArea) facts.push(["Super built-up area", `${formatNumber(p.superArea)} sq ft`]);
+  }
+  if (p.purpose === "sale") facts.push([p.type === "land" ? "Price per sq ft" : "Price per sq ft (carpet)", formatMoney(Math.round(p.price / p.sqft))]);
+  if (p.floor) facts.push(["Floor", p.floor]);
+  if (p.facing) facts.push(["Facing", p.facing]);
+  if (p.furnishing) facts.push(["Furnishing", p.furnishing]);
+  if (p.parking) facts.push(["Car parking", `${p.parking} covered`]);
+  if (p.maintenance) facts.push(["Maintenance", `${formatMoney(p.maintenance)} /month`]);
+  if (p.deposit) facts.push(["Security deposit", formatCompactMoney(p.deposit)]);
+  if (p.builder) facts.push(["Builder", p.builder]);
   if (p.yearBuilt) facts.push(["Year built", String(p.yearBuilt)]);
-  if (p.parking) facts.push(["Parking", `${p.parking} spaces`]);
-  if (p.land) facts.push(["Zoning", p.land.zoning]);
-  facts.push(["Listed", formatDate(p.listedOn)]);
-  facts.push(["Reference", p.slug.toUpperCase().slice(0, 12)]);
+  if (p.land) facts.push(["Approval", p.land.zoning]);
+  facts.push(["Posted on", formatDate(p.listedOn)]);
 
   return (
     <article className="pb-24 lg:pb-0">
@@ -81,7 +92,13 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
           <div className="mb-3 flex flex-wrap gap-2">
             <span className="chip">{typeLabels[p.type]}</span>
             <span className="chip">{p.purpose === "rent" ? "For rent" : "For sale"}</span>
-            {p.status === "off-plan" && <span className="chip border-gold text-gold-dark">Off-plan · {p.paymentPlan?.handover}</span>}
+            {p.status === "off-plan" && <span className="chip border-gold text-gold-dark">Under construction · {p.possession}</span>}
+            {p.status === "ready" && p.purpose === "sale" && p.type !== "land" && <span className="chip">Ready to move</span>}
+            {p.rera && (
+              <span className="chip border-success/40 text-success">
+                <ShieldCheck className="size-3.5" /> RERA registered
+              </span>
+            )}
             {tour && (
               <span className="chip border-gold bg-gold text-white">
                 <Box className="size-3.5" /> 3D tour
@@ -91,11 +108,19 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
           <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl">{p.title}</h1>
           <p className="mt-2 flex items-center gap-1.5 text-muted">
             <MapPin className="size-4" /> {p.address}
-            {area && <span>· {area.name}</span>}
+            {city && <span>· {city.name}</span>}
           </p>
         </div>
         <div className="flex items-center gap-3 md:flex-col md:items-end">
-          <p className="text-3xl font-bold tracking-tight">{formatPrice(p)}</p>
+          <div className="md:text-right">
+            <p className="text-3xl font-bold tracking-tight">{formatPrice(p)}</p>
+            {p.purpose === "sale" && (
+              <p className="text-sm text-muted">
+                {formatMoney(Math.round(p.price / p.sqft))} per sq ft{p.type !== "land" && " (carpet)"}
+              </p>
+            )}
+            {p.purpose === "rent" && p.deposit && <p className="text-sm text-muted">Deposit {formatCompactMoney(p.deposit)}</p>}
+          </div>
           <div className="flex gap-2">
             <ShareButton title={p.title} />
             <FavoriteButton slug={p.slug} className="border border-line" />
@@ -131,6 +156,15 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
           <section>
             <div className="card p-6">
               <PropertyFacts p={p} size="lg" />
+              {p.rera && (
+                <p className="mt-4 flex items-start gap-2 rounded-xl bg-cream px-4 py-3 text-sm">
+                  <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" />
+                  <span>
+                    RERA registration no. <strong>{p.rera}</strong>. Always verify the number on your state&apos;s RERA website before you pay a booking
+                    amount.
+                  </span>
+                </p>
+              )}
               <dl className="mt-6 grid gap-x-8 gap-y-4 border-t border-line pt-6 sm:grid-cols-2">
                 {facts.map(([k, v]) => (
                   <div key={k} className="flex justify-between gap-4 text-sm">
@@ -146,18 +180,18 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
             <section>
               <h2 className="h-section text-2xl sm:text-3xl">Payment plan</h2>
               <p className="mt-2 text-muted">
-                By {p.paymentPlan.developer} · Handover {p.paymentPlan.handover}
+                Construction-linked plan by {p.paymentPlan.developer} · Possession {p.paymentPlan.handover}
               </p>
               <div className="mt-5 grid gap-4 sm:grid-cols-3">
                 {[
                   ["On booking", p.paymentPlan.onBooking],
-                  ["During construction", p.paymentPlan.duringConstruction],
-                  ["On handover", p.paymentPlan.onHandover],
+                  ["Linked to construction", p.paymentPlan.duringConstruction],
+                  ["On possession", p.paymentPlan.onHandover],
                 ].map(([label, pct]) => (
                   <div key={label as string} className="card p-5">
                     <p className="font-serif text-4xl text-gold-dark">{pct}%</p>
                     <p className="mt-1 font-semibold">{label}</p>
-                    <p className="text-sm text-muted">{formatMoney(Math.round((p.price * (pct as number)) / 100))}</p>
+                    <p className="text-sm text-muted">{formatCompactMoney(Math.round((p.price * (pct as number)) / 100))}</p>
                   </div>
                 ))}
               </div>
@@ -211,7 +245,7 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
             <h2 className="h-section text-2xl sm:text-3xl">Location</h2>
             <p className="mt-2 mb-5 flex items-center gap-1.5 text-sm text-muted">
               <MapPin className="size-4" /> {p.address}
-              {area && ` · ${area.tagline}`}
+              {area && ` · ${area.name}: ${area.tagline}`}
             </p>
             <ListingsMap
               center={{ lat: p.lat, lng: p.lng }}
@@ -234,9 +268,9 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
 
           {p.purpose === "sale" && (
             <section>
-              <h2 className="h-section text-2xl sm:text-3xl">Mortgage calculator</h2>
-              <p className="mt-2 mb-5 text-sm text-muted">See what your monthly payment could look like.</p>
-              <MortgageCalculator initialPrice={p.price} />
+              <h2 className="h-section text-2xl sm:text-3xl">Home loan EMI calculator</h2>
+              <p className="mt-2 mb-5 text-sm text-muted">See what your monthly EMI could look like.</p>
+              <EmiCalculator initialPrice={p.price} />
             </section>
           )}
         </div>
@@ -274,13 +308,13 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
               </div>
             )}
             <div className="border-t border-line pt-5">
-              <p className="mb-3 font-serif text-lg">Book a viewing</p>
+              <p className="mb-3 font-serif text-lg">{p.type === "land" || p.status === "off-plan" ? "Book a site visit" : "Book a visit"}</p>
               <LeadForm
                 topic="viewing"
                 property={p.slug}
                 showViewing
                 defaultMessage={`Hi, I'm interested in ${p.title}. Please send me more details.`}
-                submitLabel="Request viewing"
+                submitLabel="Request a visit"
               />
             </div>
           </div>
@@ -305,12 +339,12 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
             <p className="truncate text-xs text-muted">{p.title}</p>
           </div>
           {agent && (
-            <a href={`tel:${agent.phone.replace(/[^+\d]/g, "")}`} className="btn btn-outline px-3" aria-label="Call agent">
+            <a href={`tel:${agent.phone.replace(/[^+\d]/g, "")}`} className="btn btn-outline px-3" aria-label="Call advisor">
               <Phone className="size-4" />
             </a>
           )}
           {whatsapp && (
-            <a href={whatsapp} target="_blank" rel="noreferrer" className="btn btn-outline px-3" aria-label="WhatsApp agent">
+            <a href={whatsapp} target="_blank" rel="noreferrer" className="btn btn-outline px-3" aria-label="WhatsApp advisor">
               <MessageCircle className="size-4" />
             </a>
           )}

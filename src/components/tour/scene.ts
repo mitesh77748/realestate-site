@@ -288,8 +288,8 @@ export function buildPlanScene(plan: FloorPlan, m: Materials): TourScene {
       const rank = (d: RoomDoor) => (d.kind === "door" ? 0 : d.kind === "entrance" ? 1 : 2);
       const main = [...doors].sort((a, b) => rank(a) - rank(b))[0];
 
-      const area = Math.round(room.w * room.d);
-      const tag = label(room.name, `${area} m²`);
+      const sqft = Math.round(room.w * room.d * 10.764);
+      const tag = label(room.name, `${sqft.toLocaleString("en-IN")} sq ft`);
       tag.position.set(cx, y0 + 0.3, cz);
       group.add(tag);
       labels.push({ obj: tag, level });
@@ -405,11 +405,15 @@ export function buildLandScene(land: LandPlot, m: Materials): TourScene {
   addBox(group, m.goldLine, 0, 0.02, d / 2, 0.4, 0.02, d);
   addBox(group, m.goldLine, w, 0.02, d / 2, 0.4, 0.02, d);
 
-  // Buildable area (front 7.5 m, sides 3 m, rear 7.5 m setbacks)
-  const bx0 = 3;
-  const bx1 = w - 3;
-  const bz0 = 7.5;
-  const bz1 = d - 7.5;
+  // Buildable area after setbacks, scaled to the plot (a 40×60 ft site gets ~1 m sides, ~2.7 m front).
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  const side = clamp(w * 0.08, 1, 3);
+  const front = clamp(d * 0.15, 1.5, 7.5);
+  const rear = clamp(d * 0.08, 1, 7.5);
+  const bx0 = side;
+  const bx1 = w - side;
+  const bz0 = rear;
+  const bz1 = d - front;
   const line = (x: number, z: number, sx: number, sz: number) => addBox(group, m.roadLine, x, 0.02, z, sx, 0.02, sz);
   for (let x = bx0; x < bx1 - 0.5; x += 3) {
     const len = Math.min(2, bx1 - x);
@@ -428,8 +432,10 @@ export function buildLandScene(land: LandPlot, m: Materials): TourScene {
     const x = i % 2 === 0 ? -6 - (i % 3) * 3 : w + 6 + (i % 3) * 3;
     group.add(tree(m, x, t * d * 1.1, 0.9 + (i % 3) * 0.2));
   }
-  group.add(tree(m, w * 0.2, d * 0.85, 1.3));
-  group.add(tree(m, w * 0.8, d * 0.15, 1.1));
+  if (w > 25) {
+    group.add(tree(m, w * 0.2, d * 0.85, 1.3));
+    group.add(tree(m, w * 0.8, d * 0.15, 1.1));
+  }
 
   const labels: TourScene["labels"] = [];
   const addLabel = (text: string, sub: string, x: number, z: number) => {
@@ -438,11 +444,12 @@ export function buildLandScene(land: LandPlot, m: Materials): TourScene {
     group.add(l);
     labels.push({ obj: l, level: 0 });
   };
-  const area = Math.round(w * d);
-  addLabel("Plot", `${area.toLocaleString("en-US")} m² · ${(area / 4046.86).toFixed(2)} acres`, w / 2, d / 2);
-  addLabel(`${w} m`, "road frontage", w / 2, d - 1.5);
-  addLabel(`${d} m`, "depth", w - 2, d / 2);
-  addLabel("Buildable area", "after setbacks", (bx0 + bx1) / 2, bz0 + 4);
+  const sqft = Math.round(w * d * 10.764);
+  const ft = (m: number) => Math.round(m * 3.281);
+  addLabel("Plot", `${sqft.toLocaleString("en-IN")} sq ft · ${Math.round(sqft / 9).toLocaleString("en-IN")} sq yd`, w / 2, d / 2);
+  addLabel(`${ft(w)} ft`, "road frontage", w / 2, d - 1.5);
+  addLabel(`${ft(d)} ft`, "depth", w > 25 ? w - 2 : w + 2, d / 2);
+  addLabel("Buildable area", "after setbacks", (bx0 + bx1) / 2, (bz0 + bz1) / 2 - Math.min(4, d * 0.2));
   addLabel("Road access", "", w / 2, d + 6);
 
   root.add(group);

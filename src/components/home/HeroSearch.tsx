@@ -3,12 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Search } from "lucide-react";
-import { bedOptions, rentPriceSteps, salePriceSteps, shortMoney, typeOptions } from "@/lib/filters";
+import { bedOptions, cityOptions, rentPriceSteps, salePriceSteps, shortMoney, typeOptions } from "@/lib/filters";
 
 const tabs = [
   { id: "buy", label: "Buy", params: { purpose: "sale" } },
   { id: "rent", label: "Rent", params: { purpose: "rent" } },
   { id: "projects", label: "New projects", params: { status: "off-plan" } },
+  { id: "plots", label: "Plots", params: { category: "land" } },
   { id: "commercial", label: "Commercial", params: { category: "commercial" } },
 ] as const;
 
@@ -17,17 +18,21 @@ type TabId = (typeof tabs)[number]["id"];
 export function HeroSearch({ areaNames }: { areaNames: string[] }) {
   const router = useRouter();
   const [tab, setTab] = useState<TabId>("buy");
+  const [city, setCity] = useState("");
   const [q, setQ] = useState("");
   const [type, setType] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [beds, setBeds] = useState("");
 
   const prices = tab === "rent" ? rentPriceSteps : salePriceSteps;
-  const types = typeOptions.filter((t) => (tab === "commercial" ? t.category === "commercial" : t.category !== "commercial"));
+  const types = typeOptions.filter((t) =>
+    tab === "commercial" ? t.category === "commercial" : tab === "plots" ? t.category === "land" : t.category === "residential",
+  );
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
     const params = new URLSearchParams(tabs.find((t) => t.id === tab)!.params);
+    if (city) params.set("city", city);
     if (q.trim()) params.set("q", q.trim());
     if (type) params.set("type", type);
     if (maxPrice) params.set("maxPrice", maxPrice);
@@ -59,16 +64,27 @@ export function HeroSearch({ areaNames }: { areaNames: string[] }) {
       </div>
       <form
         onSubmit={submit}
-        className="grid gap-3 rounded-2xl rounded-tl-none bg-white p-3 shadow-lift sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_0.8fr_auto]"
+        className="grid gap-3 rounded-2xl rounded-tl-none bg-white p-3 shadow-lift sm:grid-cols-2 lg:grid-cols-[0.9fr_1.5fr_1fr_1fr_0.8fr_auto]"
       >
-        <label className="relative sm:col-span-2 lg:col-span-1">
-          <span className="sr-only">Location</span>
+        <label>
+          <span className="sr-only">City</span>
+          <select value={city} onChange={(e) => setCity(e.target.value)} className="field h-12">
+            <option value="">All cities</option>
+            {cityOptions.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="relative sm:col-span-1 lg:col-span-1">
+          <span className="sr-only">Locality</span>
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted" />
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
             list="hero-areas"
-            placeholder="Neighbourhood, address or keyword"
+            placeholder="Locality, project or builder"
             className="field h-12 pl-10"
           />
           <datalist id="hero-areas">
@@ -89,9 +105,9 @@ export function HeroSearch({ areaNames }: { areaNames: string[] }) {
           </select>
         </label>
         <label>
-          <span className="sr-only">Max price</span>
+          <span className="sr-only">Budget</span>
           <select value={maxPrice} onChange={(e) => setMaxPrice(e.target.value)} className="field h-12">
-            <option value="">Any price</option>
+            <option value="">Any budget</option>
             {prices.map((p) => (
               <option key={p} value={p}>
                 Up to {shortMoney(p)}
@@ -106,12 +122,12 @@ export function HeroSearch({ areaNames }: { areaNames: string[] }) {
             value={beds}
             onChange={(e) => setBeds(e.target.value)}
             className="field h-12"
-            disabled={tab === "commercial"}
+            disabled={tab === "commercial" || tab === "plots"}
           >
-            <option value="">Beds</option>
+            <option value="">BHK</option>
             {bedOptions.map((b) => (
               <option key={b} value={b}>
-                {b}+ beds
+                {b}+ BHK
               </option>
             ))}
           </select>
