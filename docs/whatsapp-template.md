@@ -52,7 +52,15 @@ Aurelia Estates · RERA-registered homes
 
 ## Buttons (optional)
 
-Add **Quick reply** buttons: `Call me now` and `Change visit time`. When the visitor taps one, it arrives in your WhatsApp inbox, and you can then message them freely for 24 hours.
+Add three **Quick reply** buttons. They suit every enquiry, whether the visitor asked for a site visit, a video call or a call back:
+
+| Button | What the visitor gets |
+|---|---|
+| `Call me now` | Your advisor calls them right away. |
+| `Send floor plan & price` | You reply with the floor plan and price sheet. |
+| `Show similar homes` | You send a few other homes in the same area and budget. |
+
+When the visitor taps one, it arrives in your WhatsApp inbox, and you can then message them freely for 24 hours.
 
 ## Tips
 
