@@ -3,7 +3,13 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
-## [0.13.0] – 2026-12-12 · Email and mobile checks
+## [0.14.0] – 2026-12-12 · New email design
+
+### Changed
+- Both enquiry emails have a branded header, a photo card of the home with price and size, the advisor with call and WhatsApp buttons, and a phone-friendly layout.
+- The confirmation also explains what happens next.
+
+ – 2026-12-12 · Email and mobile checks
 
 ### Added
 - A form does not submit when the email is badly formed, has a common typo (`gmial.com`), is a throwaway inbox, or its domain cannot receive mail (DNS check).

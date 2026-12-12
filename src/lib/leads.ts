@@ -4,6 +4,7 @@ import { getProperty } from "@/data/properties";
 import { getArea, cityOf } from "@/data/areas";
 import { formatPrice } from "@/lib/format";
 import { site } from "@/lib/site";
+import { renderEmail } from "@/lib/email";
 
 export type Lead = {
   topic: string;
@@ -28,14 +29,31 @@ const topicLabel: Record<string, string> = {
   enquiry: "Enquiry",
 };
 
-const esc = (s: string) =>
-  s.replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ]!,
-  );
+const digits = (phone: string) => phone.replace(/[^\d+]/g, "");
+
+/** wa.me wants the country code and no "+"; a bare 10-digit number is Indian. */
+const whatsapp = (phone: string) =>
+  `https://wa.me/${digits(phone)
+    .replace(/^\+/, "")
+    .replace(/^0?(?=[6-9]\d{9}$)/, "91")}`;
+
+/** The picture and headline facts of a listing, for the email card. */
+function homeCardFor(p: NonNullable<ReturnType<typeof getProperty>>) {
+  const facts = [
+    p.beds ? `${p.beds} BHK` : "",
+    p.baths ? `${p.baths} baths` : "",
+    p.sqft ? `${p.sqft.toLocaleString("en-IN")} sq ft` : "",
+  ]
+    .filter(Boolean)
+    .join("  ·  ");
+  return {
+    photo: `${p.images[0]}?auto=format&fit=crop&w=1100&h=600&q=70`,
+    title: p.title,
+    price: formatPrice(p),
+    address: p.address,
+    facts,
+  };
+}
 
 /** Turns a lead into an email subject, plain text and HTML, with the listing and advisor filled in. */
 /**
@@ -102,17 +120,25 @@ export function describeLead(lead: Lead) {
   ];
   const subject = `${label}: ${lead.name} – ${about}`.slice(0, 180);
   const text = rows.map(([k, v]) => `${k}: ${v}`).join("\n");
-  const phoneDigits = lead.phone.replace(/[^\d+]/g, "");
-  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1c2333">
-<h2 style="margin:0 0 12px">${esc(label)}</h2>
-<table cellpadding="6" style="border-collapse:collapse">${rows
-    .map(
-      ([k, v]) =>
-        `<tr><td style="color:#6b7280;vertical-align:top">${esc(k)}</td><td>${esc(v).replace(/\n/g, "<br>")}</td></tr>`,
-    )
-    .join("")}</table>
-<p style="margin-top:16px"><a href="tel:${esc(phoneDigits)}">Call ${esc(lead.name)}</a> · <a href="https://wa.me/${esc(phoneDigits.replace(/^\+/, "").replace(/^(?=[6-9]\d{9}$)/, "91"))}">WhatsApp</a></p>
-</div>`;
+  const html = renderEmail({
+    brand: site.name,
+    preview: `${lead.name} · ${lead.phone} · ${about}`,
+    eyebrow: label,
+    heading: `${lead.name} wants to hear from you`,
+    home: p ? homeCardFor(p) : undefined,
+    rows: rows.filter(([k]) => !["Property", "Advisor"].includes(k)),
+    person: advisor
+      ? { label: "Assigned advisor", name: advisor.name, detail: advisor.phone }
+      : undefined,
+    buttons: [
+      { label: "Call", href: `tel:${digits(lead.phone)}`, solid: true },
+      { label: "WhatsApp", href: whatsapp(lead.phone) },
+      ...(lead.email
+        ? [{ label: "Reply by email", href: `mailto:${lead.email}` }]
+        : []),
+    ],
+    footer: `Sent by the ${site.name} website. Reply to this email to answer the buyer directly.`,
+  });
   return { subject, text, html, advisorEmail: advisor?.email };
 }
 
@@ -279,18 +305,59 @@ export function describeConfirmation(lead: Lead) {
   ]
     .filter(Boolean)
     .join("\n\n");
-  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1c2333;max-width:560px">
-<p>Hello ${esc(first)},</p>
-<p>${esc(intro)}</p>
-<table cellpadding="6" style="border-collapse:collapse">${rows
-    .map(
-      ([k, v]) =>
-        `<tr><td style="color:#6b7280;vertical-align:top">${esc(k)}</td><td>${esc(v)}</td></tr>`,
-    )
-    .join("")}</table>
-<p>${esc(site.name)}</p>
-<p style="font-size:12px;color:#9ca3af">${esc(outro)}</p>
-</div>`;
+  const steps =
+    lead.topic === "valuation"
+      ? [
+          "A local expert calls you to understand your property.",
+          "We visit or study recent sales nearby.",
+          "You get a price estimate, with no obligation to sell.",
+        ]
+      : [
+          "Your advisor calls you to understand what you need.",
+          "Together you fix a site visit or video call.",
+          "You get floor plans, pricing and home loan help.",
+        ];
+  const html = renderEmail({
+    brand: site.name,
+    preview: intro,
+    eyebrow: "Enquiry received",
+    heading: first === "there" ? "Thank you" : `Thank you, ${first}`,
+    intro:
+      lead.topic === "valuation"
+        ? "A local expert will call you within 24 hours."
+        : "An advisor will call you back within one working hour.",
+    home: p ? homeCardFor(p) : undefined,
+    rows: visit ? [["You asked for", visit]] : [],
+    person: advisor
+      ? {
+          label: "Your advisor",
+          name: advisor.name,
+          detail: advisor.phone,
+        }
+      : undefined,
+    buttons: [
+      ...(advisor
+        ? [
+            {
+              label: "Call advisor",
+              href: `tel:${digits(advisor.phone)}`,
+              solid: true,
+            },
+            { label: "WhatsApp", href: whatsapp(advisor.phone) },
+          ]
+        : []),
+      ...(p && liveSite
+        ? [
+            {
+              label: "View this home",
+              href: `${site.url}/properties/${p.slug}`,
+            },
+          ]
+        : []),
+    ],
+    steps,
+    footer: `${site.name}. ${outro}`,
+  });
   return { subject, text, html };
 }
 
