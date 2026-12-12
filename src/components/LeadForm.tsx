@@ -92,7 +92,7 @@ export function LeadForm({
         </div>
         <div>
           <label className="label" htmlFor={`${topic}-phone`}>
-            Mobile number
+            WhatsApp / mobile number
           </label>
           <input
             id={`${topic}-phone`}

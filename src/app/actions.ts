@@ -1,6 +1,7 @@
 "use server";
 
 import { deliverLead, type Lead } from "@/lib/leads";
+import { checkEmail, checkPhone } from "@/lib/verify";
 
 type Field = "name" | "email" | "phone" | "address" | "message" | "viewing";
 
@@ -11,10 +12,6 @@ export type LeadState = {
   /** What the visitor typed, so the form can be refilled after an error (React resets forms after an action). */
   values?: Partial<Record<Field, string>>;
 } | null;
-
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/** Indian mobile (+91 / 0 optional, starts 6–9) or any international number with a + prefix. */
-const INDIAN_MOBILE = /^(?:(?:\+91|91|0)?[6-9]\d{9}|\+(?!91)\d{7,15})$/;
 
 /** Receives every enquiry, visit request and valuation request and sends it on (see src/lib/leads.ts). */
 export async function sendLead(
@@ -47,10 +44,10 @@ export async function sendLead(
 
   const errors: NonNullable<LeadState>["errors"] = {};
   if (lead.name.length < 2) errors.name = "Please enter your name.";
-  if (!EMAIL.test(lead.email)) errors.email = "Please enter a valid email.";
-  if (!INDIAN_MOBILE.test(lead.phone.replace(/[\s-]/g, "")))
-    errors.phone =
-      "Please enter a 10-digit mobile number (NRIs: include your country code).";
+  const emailError = await checkEmail(lead.email);
+  if (emailError) errors.email = emailError;
+  const phoneError = checkPhone(lead.phone);
+  if (phoneError) errors.phone = phoneError;
   if (Object.keys(errors).length) {
     const { name, email, phone, address, message, viewing } = lead;
     return {

@@ -294,9 +294,25 @@ export function describeConfirmation(lead: Lead) {
   return { subject, text, html };
 }
 
+/*
+ * Keeps the public form from being used to flood someone, which would get the sending account
+ * blocked. Held in memory, so it starts again when the server restarts.
+ */
+const sentToday: { to: string; at: number }[] = [];
+
+function underSendLimit(email: string) {
+  const to = email.toLowerCase();
+  const dayAgo = Date.now() - 86_400_000;
+  while (sentToday.length && sentToday[0].at < dayAgo) sentToday.shift();
+  if (sentToday.length >= 200) return false;
+  if (sentToday.filter((s) => s.to === to).length >= 3) return false;
+  sentToday.push({ to, at: Date.now() });
+  return true;
+}
+
 async function sendConfirmation(lead: Lead) {
   const mail = mailer();
-  if (!mail || !lead.email) return false;
+  if (!mail || !lead.email || !underSendLimit(lead.email)) return false;
   const team = teamAddresses()[0];
   await mail.send({
     fromName: site.name,

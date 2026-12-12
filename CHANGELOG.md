@@ -3,7 +3,17 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
-## [0.12.0] – 2026-12-12 · Confirmation email to the enquirer
+## [0.13.0] – 2026-12-12 · Email and mobile checks
+
+### Added
+- A form does not submit when the email is badly formed, has a common typo (`gmial.com`), is a throwaway inbox, or its domain cannot receive mail (DNS check).
+- Obviously fake mobile numbers (one repeated digit, straight counts) are rejected.
+- At most 3 confirmation emails per address and 200 in total per day, to protect the sending account.
+
+### Not checked
+- Whether a particular mailbox exists, or a number is on WhatsApp. There is no official way to ask, and unofficial tools get sender accounts blocked.
+
+ – 2026-12-12 · Confirmation email to the enquirer
 
 ### Added
 - The person who fills in a form gets a confirmation email with the home, price, visit type and advisor. It never repeats their free text, so the form cannot be used to send someone else a message.
