@@ -3,7 +3,17 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
-## [0.11.0] – 2026-12-12 · Email straight from your Gmail
+## [0.12.0] – 2026-12-12 · Confirmation email to the enquirer
+
+### Added
+- The person who fills in a form gets a confirmation email with the home, price, visit type and advisor. It never repeats their free text, so the form cannot be used to send someone else a message.
+- The form says "We've emailed you a confirmation" when it went out.
+
+### Changed
+- Email is now required on every enquiry form, so the confirmation can be sent.
+- Listing links are left out of emails while the site address is still the `.example` placeholder.
+
+ – 2026-12-12 · Email straight from your Gmail
 
 ### Added
 - The website can email each enquiry from your own Gmail or Google Workspace account with nodemailer, without any other service (`GMAIL_USER`, `GMAIL_APP_PASSWORD`). Sends plain text and HTML, replies go to the buyer, and the password is only sent over an encrypted connection.

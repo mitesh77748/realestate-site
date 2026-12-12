@@ -74,7 +74,7 @@ export function LeadForm({
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className="label" htmlFor={`${topic}-email`}>
-            Email <span className="font-normal text-muted">(optional)</span>
+            Email
           </label>
           <input
             id={`${topic}-email`}
@@ -84,6 +84,7 @@ export function LeadForm({
             autoComplete="email"
             className="field"
             aria-invalid={Boolean(err.email)}
+            required
           />
           {err.email && (
             <p className="mt-1 text-xs text-red-600">{err.email}</p>

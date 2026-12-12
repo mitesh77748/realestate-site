@@ -18,6 +18,9 @@ export type Lead = {
   receivedAt: string;
 };
 
+/** The placeholder address ends in .example; a link that cannot open makes mail look like spam. */
+const liveSite = !new URL(site.url).hostname.endsWith(".example");
+
 const topicLabel: Record<string, string> = {
   viewing: "Site visit request",
   valuation: "Free valuation request",
@@ -74,7 +77,7 @@ export function describeLead(lead: Lead) {
     ...(p
       ? ([
           ["Property", about],
-          ["Link", `${site.url}/properties/${p.slug}`],
+          ...(liveSite ? [["Link", `${site.url}/properties/${p.slug}`]] : []),
         ] as [string, string][])
       : []),
     ...(lead.address
@@ -126,18 +129,22 @@ const advisorCc = (advisorEmail: string | undefined, to: string[]) =>
     ? [advisorEmail]
     : undefined;
 
+type Mail = {
+  fromName: string;
+  to: string[];
+  cc?: string[];
+  replyTo?: { name: string; address: string };
+  subject: string;
+  text: string;
+  html: string;
+};
+
 /**
- * Email from your own Gmail or Google Workspace account with nodemailer. Needs GMAIL_USER and
+ * Sends from your own Gmail or Google Workspace account with nodemailer. Needs GMAIL_USER and
  * GMAIL_APP_PASSWORD (a Google "app password", not the normal one). The sender is always that
- * account, so Google signs the mail for your domain, which keeps it out of spam.
+ * account, so Google signs the mail, which keeps it out of spam.
  */
-async function sendGmail(lead: Lead) {
-  const user = process.env.GMAIL_USER;
-  // Google shows app passwords in groups of four with spaces.
-  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, "");
-  if (!user || !pass) return "skipped" as const;
-  const list = recipients(process.env.LEAD_EMAIL_TO);
-  const to = list.length ? list : [user];
+async function sendWithGmail(user: string, pass: string, mail: Mail) {
   const host = process.env.SMTP_HOST || "smtp.gmail.com";
   const port = Number(process.env.SMTP_PORT) || 465;
   const local = host === "127.0.0.1" || host === "localhost";
@@ -152,26 +159,17 @@ async function sendGmail(lead: Lead) {
     greetingTimeout: 8_000,
     socketTimeout: 10_000,
   });
-  const { subject, text, html, advisorEmail } = describeLead(lead);
-  await transport.sendMail({
-    from: { name: `${site.name} Leads`, address: user },
-    to,
-    cc: advisorCc(advisorEmail, to),
-    replyTo: lead.email ? { name: lead.name, address: lead.email } : undefined,
-    subject,
-    text,
-    html,
+  const { fromName, ...rest } = mail;
+  const info = await transport.sendMail({
+    from: { name: fromName, address: user },
+    ...rest,
   });
-  return "sent" as const;
+  console.info("[lead] email accepted by the mail server:", info.response);
 }
 
-/** Email through Resend's HTTP API (https://resend.com). Needs RESEND_API_KEY, LEAD_EMAIL_TO and LEAD_EMAIL_FROM. */
-async function sendEmail(lead: Lead) {
-  const key = process.env.RESEND_API_KEY;
-  const to = recipients(process.env.LEAD_EMAIL_TO);
-  if (!key || !to.length) return "skipped" as const;
-  const { subject, text, html, advisorEmail } = describeLead(lead);
-  const cc = advisorCc(advisorEmail, to);
+/** Sends through Resend's HTTP API (https://resend.com). Needs RESEND_API_KEY and LEAD_EMAIL_FROM. */
+async function sendWithResend(key: string, mail: Mail) {
+  const { fromName, replyTo, ...rest } = mail;
   const res = await fetch(
     process.env.EMAIL_API_URL || "https://api.resend.com/emails",
     {
@@ -182,13 +180,9 @@ async function sendEmail(lead: Lead) {
       },
       body: JSON.stringify({
         from:
-          process.env.LEAD_EMAIL_FROM || `${site.name} <onboarding@resend.dev>`,
-        to,
-        cc,
-        reply_to: lead.email || undefined,
-        subject,
-        text,
-        html,
+          process.env.LEAD_EMAIL_FROM || `${fromName} <onboarding@resend.dev>`,
+        reply_to: replyTo?.address,
+        ...rest,
       }),
       signal: AbortSignal.timeout(10_000),
     },
@@ -197,7 +191,120 @@ async function sendEmail(lead: Lead) {
     throw new Error(
       `email service answered ${res.status}: ${(await res.text()).slice(0, 200)}`,
     );
+}
+
+/** The mail service that is set up: Gmail first, otherwise Resend. */
+function mailer() {
+  const user = process.env.GMAIL_USER;
+  // Google shows app passwords in groups of four with spaces.
+  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, "");
+  if (user && pass)
+    return { user, send: (m: Mail) => sendWithGmail(user, pass, m) };
+  const key = process.env.RESEND_API_KEY;
+  if (key) return { user: "", send: (m: Mail) => sendWithResend(key, m) };
+  return undefined;
+}
+
+/** Who on your team receives enquiries: LEAD_EMAIL_TO, or the Gmail account itself. */
+function teamAddresses() {
+  const list = recipients(process.env.LEAD_EMAIL_TO);
+  const user = mailer()?.user;
+  return list.length || !user ? list : [user];
+}
+
+/** Email to your team about a new enquiry. */
+async function sendTeamEmail(lead: Lead) {
+  const mail = mailer();
+  const to = teamAddresses();
+  if (!mail || !to.length) return "skipped" as const;
+  const { subject, text, html, advisorEmail } = describeLead(lead);
+  await mail.send({
+    fromName: `${site.name} Leads`,
+    to,
+    cc: advisorCc(advisorEmail, to),
+    replyTo: lead.email ? { name: lead.name, address: lead.email } : undefined,
+    subject,
+    text,
+    html,
+  });
   return "sent" as const;
+}
+
+/**
+ * The "we got your enquiry" email to the person who filled in the form. Anyone can type any address
+ * into a public form, so it never repeats their free text (message or location): only their first
+ * name (letters only) and details from your own listings.
+ */
+export function describeConfirmation(lead: Lead) {
+  const p = lead.property ? getProperty(lead.property) : undefined;
+  const advisor = getAgent(p?.agent ?? lead.advisor);
+  const first =
+    lead.name.match(/^\p{L}[\p{L}\p{M}'-]{0,29}(?=\s|$)/u)?.[0] ?? "there";
+  const visit = ["Site visit", "Video call", "Call me back"].includes(
+    lead.viewing,
+  )
+    ? lead.viewing
+    : "";
+  const intro =
+    lead.topic === "valuation"
+      ? "Thank you. We have received your valuation request, and a local expert will call you within 24 hours."
+      : "Thank you. We have received your enquiry, and an advisor will call you back within one working hour.";
+  const rows: [string, string][] = [
+    ...(p
+      ? ([
+          ["Home", p.title],
+          ["Price", formatPrice(p)],
+          ["Address", p.address],
+          ...(liveSite ? [["Link", `${site.url}/properties/${p.slug}`]] : []),
+        ] as [string, string][])
+      : []),
+    ...(visit ? ([["You asked for", visit]] as [string, string][]) : []),
+    ...(advisor
+      ? ([["Your advisor", `${advisor.name}, ${advisor.phone}`]] as [
+          string,
+          string,
+        ][])
+      : []),
+  ];
+  const outro = "If you did not send this enquiry, you can ignore this email.";
+  const subject = p
+    ? `We received your enquiry: ${p.title}`
+    : "We received your enquiry";
+  const text = [
+    `Hello ${first},`,
+    intro,
+    rows.map(([k, v]) => `${k}: ${v}`).join("\n"),
+    `${site.name}`,
+    outro,
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const html = `<div style="font-family:Arial,sans-serif;font-size:14px;color:#1c2333;max-width:560px">
+<p>Hello ${esc(first)},</p>
+<p>${esc(intro)}</p>
+<table cellpadding="6" style="border-collapse:collapse">${rows
+    .map(
+      ([k, v]) =>
+        `<tr><td style="color:#6b7280;vertical-align:top">${esc(k)}</td><td>${esc(v)}</td></tr>`,
+    )
+    .join("")}</table>
+<p>${esc(site.name)}</p>
+<p style="font-size:12px;color:#9ca3af">${esc(outro)}</p>
+</div>`;
+  return { subject, text, html };
+}
+
+async function sendConfirmation(lead: Lead) {
+  const mail = mailer();
+  if (!mail || !lead.email) return false;
+  const team = teamAddresses()[0];
+  await mail.send({
+    fromName: site.name,
+    to: [lead.email],
+    replyTo: team ? { name: site.name, address: team } : undefined,
+    ...describeConfirmation(lead),
+  });
+  return true;
 }
 
 /** Posts the lead as JSON to any CRM, Zapier/Make hook or Google Apps Script. Needs LEAD_WEBHOOK_URL. */
@@ -220,13 +327,15 @@ async function sendWebhook(lead: Lead) {
 }
 
 /**
- * Delivers a lead to every channel that is set up. Succeeds when at least one channel took it,
- * or when none is set up yet (then it is only logged, so the site still works before launch).
+ * Delivers a lead to every channel that is set up. It is accepted when at least one channel took it,
+ * or when none is set up yet (then it is only logged, so the site still works before launch). The
+ * confirmation to the person goes out after that; if it fails, the enquiry still counts.
  */
-export async function deliverLead(lead: Lead): Promise<boolean> {
+export async function deliverLead(
+  lead: Lead,
+): Promise<{ ok: boolean; confirmed: boolean }> {
   const results = await Promise.allSettled([
-    // One email per enquiry: Gmail when it is set up, otherwise Resend.
-    process.env.GMAIL_APP_PASSWORD ? sendGmail(lead) : sendEmail(lead),
+    sendTeamEmail(lead),
     sendWebhook(lead),
   ]);
   const sent = results.filter(
@@ -235,18 +344,26 @@ export async function deliverLead(lead: Lead): Promise<boolean> {
   const failed = results.filter(
     (r): r is PromiseRejectedResult => r.status === "rejected",
   );
-  for (const f of failed)
-    console.error(
-      "[lead] delivery failed:",
-      f.reason instanceof Error ? f.reason.message : f.reason,
-    );
+  for (const f of failed) logFailure("delivery", f.reason);
   if (!sent && !failed.length) {
     console.warn(
       "[lead] no email or webhook set up – lead only logged:",
       lead.topic,
       lead.property || lead.address || "-",
     );
-    return true;
+    return { ok: true, confirmed: false };
   }
-  return sent > 0;
+  if (!sent) return { ok: false, confirmed: false };
+  const confirmed = await sendConfirmation(lead).catch((e) => {
+    logFailure("confirmation", e);
+    return false;
+  });
+  return { ok: true, confirmed };
+}
+
+function logFailure(what: string, reason: unknown) {
+  console.error(
+    `[lead] ${what} failed:`,
+    reason instanceof Error ? reason.message : reason,
+  );
 }

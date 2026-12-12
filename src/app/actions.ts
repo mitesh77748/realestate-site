@@ -47,8 +47,7 @@ export async function sendLead(
 
   const errors: NonNullable<LeadState>["errors"] = {};
   if (lead.name.length < 2) errors.name = "Please enter your name.";
-  if (lead.email && !EMAIL.test(lead.email))
-    errors.email = "Please enter a valid email.";
+  if (!EMAIL.test(lead.email)) errors.email = "Please enter a valid email.";
   if (!INDIAN_MOBILE.test(lead.phone.replace(/[\s-]/g, "")))
     errors.phone =
       "Please enter a 10-digit mobile number (NRIs: include your country code).";
@@ -62,7 +61,8 @@ export async function sendLead(
     };
   }
 
-  if (!(await deliverLead(lead))) {
+  const { ok, confirmed } = await deliverLead(lead);
+  if (!ok) {
     const { name, email, phone, address, message, viewing } = lead;
     return {
       ok: false,
@@ -72,11 +72,12 @@ export async function sendLead(
     };
   }
 
+  const thanks =
+    lead.topic === "valuation"
+      ? "Thank you! A local expert will call you within 24 hours with your valuation."
+      : "Thank you! An advisor will call you back within one working hour.";
   return {
     ok: true,
-    message:
-      lead.topic === "valuation"
-        ? "Thank you! A local expert will call you within 24 hours with your valuation."
-        : "Thank you! An advisor will call you back within one working hour.",
+    message: confirmed ? `${thanks} We've emailed you a confirmation.` : thanks,
   };
 }
