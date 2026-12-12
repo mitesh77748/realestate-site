@@ -3,7 +3,14 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
-## [0.16.0] – 2026-12-12 · One email per enquiry in the inbox
+## [0.17.0] – 2026-12-12 · WhatsApp alerts
+
+### Added
+- Each enquiry sends a WhatsApp message to your team (`LEAD_WHATSAPP_TO`) with the reference, name, mobile, home, visit type, advisor and message, through Meta's official WhatsApp Cloud API.
+- An optional WhatsApp confirmation to the visitor with an approved template (`WHATSAPP_VISITOR_TEMPLATE`), at most 3 a day per number.
+- Clear log messages for Meta's common errors (number not added as a test recipient, 24-hour window, unapproved template, expired token).
+
+ – 2026-12-12 · One email per enquiry in the inbox
 
 ### Changed
 - Every enquiry gets a reference (AE-7K2M9) in its subject and body, so Gmail no longer stacks different enquiries into one conversation, and the visitor and team can quote it.

@@ -67,3 +67,16 @@ Each email names the visitor, mobile, the property with its price and link, the 
 ## Versions
 
 Every major change is a git tag with notes in [CHANGELOG.md](CHANGELOG.md). Run `git tag -n` to list them.
+
+
+## WhatsApp alerts (Meta WhatsApp Cloud API)
+
+Each enquiry can send a WhatsApp message to your team and a confirmation to the visitor, through Meta's official API (no ban risk).
+
+1. On developers.facebook.com, open your app → WhatsApp → API Setup. Copy the **access token** and the **Phone number ID** into `WHATSAPP_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`.
+2. With Meta's test number, add every phone that should receive messages under **To** (up to 5) and confirm it with the code WhatsApp sends.
+3. Put your team number in `LEAD_WHATSAPP_TO`.
+4. Plain text only reaches a phone within 24 hours of it messaging the business number. For alerts at any time, create templates in WhatsApp Manager (category Utility, language English) and set their names:
+   - `WHATSAPP_TEAM_TEMPLATE`, body: `New {{2}} {{1}}. Name: {{3}}. Mobile: {{4}}. Home: {{5}}. Message: {{6}}`
+   - `WHATSAPP_VISITOR_TEMPLATE`, body: `Hello {{1}}, thank you for your enquiry {{2}} about {{3}}. Your advisor {{4}} will call you soon.`
+5. When you move to your own number, change only the token and Phone number ID.

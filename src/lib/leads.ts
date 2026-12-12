@@ -5,6 +5,7 @@ import { getArea, cityOf } from "@/data/areas";
 import { formatPrice } from "@/lib/format";
 import { site } from "@/lib/site";
 import { renderEmail } from "@/lib/email";
+import { sendWhatsApp, whatsAppReady } from "@/lib/whatsapp";
 
 export type Lead = {
   topic: string;
@@ -466,6 +467,76 @@ async function sendWebhook(lead: Lead) {
   return "sent" as const;
 }
 
+const whatsAppSent: Sent = [];
+
+/** The home, visit and advisor of a lead, in a few words for WhatsApp. */
+function leadFacts(lead: Lead) {
+  const p = lead.property ? getProperty(lead.property) : undefined;
+  const advisor = getAgent(p?.agent ?? lead.advisor);
+  return {
+    label: topicLabel[lead.topic] ?? topicLabel.enquiry,
+    home: p
+      ? `${p.title} (${formatPrice(p)})`
+      : lead.address || "General enquiry",
+    advisor: advisor ? `${advisor.name}, ${advisor.phone}` : "",
+    first:
+      lead.name.match(/^\p{L}[\p{L}\p{M}'-]{0,29}(?=\s|$)/u)?.[0] ?? "there",
+  };
+}
+
+/**
+ * WhatsApp alert to your team (LEAD_WHATSAPP_TO, comma-separated). Uses the template in
+ * WHATSAPP_TEAM_TEMPLATE when set, with 6 values: reference, type, name, mobile, home, message.
+ * Otherwise plain text, which Meta only delivers within 24 hours of that phone messaging you.
+ */
+async function sendTeamWhatsApp(lead: Lead) {
+  const to = recipients(process.env.LEAD_WHATSAPP_TO);
+  if (!whatsAppReady() || !to.length) return "skipped" as const;
+  const f = leadFacts(lead);
+  const template = process.env.WHATSAPP_TEAM_TEMPLATE;
+  const values = [
+    leadRef(lead),
+    f.label,
+    lead.name,
+    lead.phone,
+    f.home,
+    lead.message || "-",
+  ];
+  const msg = template
+    ? { template, params: values }
+    : {
+        text: [
+          `*${f.label}* ${leadRef(lead)}`,
+          `Name: ${lead.name}`,
+          `Mobile: ${lead.phone}`,
+          `Email: ${lead.email}`,
+          `Home: ${f.home}`,
+          ...(lead.viewing ? [`Wants: ${lead.viewing}`] : []),
+          ...(f.advisor ? [`Advisor: ${f.advisor}`] : []),
+          `Message: ${lead.message || "-"}`,
+        ].join("\n"),
+      };
+  await Promise.all(to.map((n) => sendWhatsApp(n, msg)));
+  return "sent" as const;
+}
+
+/**
+ * "We got your enquiry" on WhatsApp to the visitor, when WHATSAPP_VISITOR_TEMPLATE is set (a new
+ * contact has never messaged you, so Meta requires a template). 4 values: first name, reference,
+ * home, advisor. Never repeats their free text, and at most 3 a day per number.
+ */
+async function sendVisitorWhatsApp(lead: Lead) {
+  const template = process.env.WHATSAPP_VISITOR_TEMPLATE;
+  if (!whatsAppReady() || !template) return false;
+  if (!underLimit(whatsAppSent, lead.phone, 3, 200)) return false;
+  const f = leadFacts(lead);
+  await sendWhatsApp(lead.phone, {
+    template,
+    params: [f.first, leadRef(lead), f.home, f.advisor || site.name],
+  });
+  return true;
+}
+
 /**
  * Delivers a lead to every channel that is set up. It is accepted when at least one channel took it,
  * or when none is set up yet (then it is only logged, so the site still works before launch). The
@@ -476,6 +547,7 @@ export async function deliverLead(
 ): Promise<{ ok: boolean; confirmed: boolean }> {
   const results = await Promise.allSettled([
     sendTeamEmail(lead),
+    sendTeamWhatsApp(lead),
     sendWebhook(lead),
   ]);
   const sent = results.filter(
@@ -487,17 +559,23 @@ export async function deliverLead(
   for (const f of failed) logFailure("delivery", f.reason);
   if (!sent && !failed.length) {
     console.warn(
-      "[lead] no email or webhook set up – lead only logged:",
+      "[lead] no email, WhatsApp or webhook set up – lead only logged:",
       lead.topic,
       lead.property || lead.address || "-",
     );
     return { ok: true, confirmed: false };
   }
   if (!sent) return { ok: false, confirmed: false };
-  const confirmed = await sendConfirmation(lead).catch((e) => {
-    logFailure("confirmation", e);
-    return false;
-  });
+  const [confirmed] = await Promise.all([
+    sendConfirmation(lead).catch((e) => {
+      logFailure("confirmation", e);
+      return false;
+    }),
+    sendVisitorWhatsApp(lead).catch((e) => {
+      logFailure("visitor WhatsApp", e);
+      return false;
+    }),
+  ]);
   return { ok: true, confirmed };
 }
 
