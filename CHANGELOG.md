@@ -3,7 +3,19 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
-## [0.19.0] – 2026-12-12 · WhatsApp STOP replies
+## [0.20.0] – 2026-12-12 · Autoappy sends everything
+
+### Changed
+- The website no longer sends email or WhatsApp itself. It posts each enquiry, email code and STOP/START reply to the Autoappy workflow "Website enquiry → emails + WhatsApp" (`LEAD_WEBHOOK_URL`). The field `kind` (lead / code / stop) picks the branch.
+- Emails keep the same design: the website still builds the HTML (`teamHtml`, `visitorHtml`, `codeHtml`) and Autoappy's Gmail step sends it.
+- WhatsApp template values (`waName`, `waRef`, `waHome`, `waPrice`, `waAsked`, `waAdvisor`, `waImage`) are sent to Autoappy's WhatsApp Cloud API step. Set `AUTOAPPY_WHATSAPP=on` once that step has your account and is Live.
+- Numbers that replied STOP are still never messaged; the website sends `sendWhatsApp: "no"` for them.
+- The CRM steps in the workflow are disconnected.
+
+### Removed
+- nodemailer, the Gmail and Resend senders, and the direct Meta API calls.
+
+ – 2026-12-12 · WhatsApp STOP replies
 
 ### Added
 - Webhook at `/api/whatsapp/webhook` for Meta. It checks Meta's signature (`WHATSAPP_APP_SECRET`), and when someone replies STOP (or unsubscribe, cancel, stop promotions, band, बंद) it records the number, sends one last confirmation and blocks all further templates to it. START allows messages again.

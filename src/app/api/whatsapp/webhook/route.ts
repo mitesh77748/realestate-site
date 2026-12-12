@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { optIn, optOut, readKeyword } from "@/lib/optout";
-import { sendWhatsApp } from "@/lib/whatsapp";
+import { postToAutoappy } from "@/lib/autoappy";
 import { site } from "@/lib/site";
 
 /*
@@ -69,13 +69,17 @@ export async function POST(request: Request) {
       if (keyword === "stop") {
         await optOut(m.from, said);
         // They just wrote to us, so one plain reply is allowed; it is the last message they get.
-        await sendWhatsApp(m.from, {
-          text: `You won't get any more WhatsApp messages from ${site.name}. Reply START if you change your mind.`,
+        await postToAutoappy({
+          kind: "stop",
+          waTo: m.from,
+          waText: `You won't get any more WhatsApp messages from ${site.name}. Reply START if you change your mind.`,
         });
       } else {
         await optIn(m.from);
-        await sendWhatsApp(m.from, {
-          text: `Welcome back. You'll get updates from ${site.name} on WhatsApp again. Reply STOP at any time.`,
+        await postToAutoappy({
+          kind: "stop",
+          waTo: m.from,
+          waText: `Welcome back. You'll get updates from ${site.name} on WhatsApp again. Reply STOP at any time.`,
         });
       }
       console.info(`[whatsapp] ${m.from} replied ${keyword.toUpperCase()}`);
