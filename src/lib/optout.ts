@@ -8,6 +8,7 @@ import path from "node:path";
  */
 
 const FILE = path.resolve(
+  /*turbopackIgnore: true*/
   process.env.WHATSAPP_OPTOUT_FILE || ".data/whatsapp-optout.json",
 );
 
