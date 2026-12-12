@@ -3,6 +3,18 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.8.0] – 2026-12-12 · Launch readiness: SEO and checks
+
+### Added
+- `sitemap.xml` with every listing, city search, advisor and main page (41 addresses), and `robots.txt` pointing to it (the personal Saved page is kept out of search).
+- Structured data for Google: each listing is marked up as a schema.org `RealEstateListing` with price in INR, sale or rent, BHK, baths, carpet area, address with city, state and PIN code, and map position. The site is marked up as a `RealEstateAgent` with phone, email, office and cities served.
+- Canonical URL on listing pages, and default share-preview settings (Open Graph, `en_IN`).
+- `site.url` in `src/lib/site.ts`: set this to the real domain before launch. It is a placeholder (`aurelia-estates.example`) for now.
+
+### Checked
+- Crawled every internal link (58 pages): no broken links.
+- Phone check (390 px) of Projects, Home loan, Sell, Contact, advisor profile, city search, Saved and the menu: nothing wider than the screen.
+
 ## [0.7.0] – 2026-12-12 · Realistic 360° photo tours
 
 ### Added

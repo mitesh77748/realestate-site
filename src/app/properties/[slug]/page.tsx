@@ -2,8 +2,19 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { BadgeCheck, Box, Check, Mail, MapPin, MessageCircle, Phone, ShieldCheck, Star } from "lucide-react";
+import {
+  BadgeCheck,
+  Box,
+  Check,
+  Mail,
+  MapPin,
+  MessageCircle,
+  Phone,
+  ShieldCheck,
+  Star,
+} from "lucide-react";
 import { FavoriteButton } from "@/components/FavoriteButton";
+import { JsonLd } from "@/components/JsonLd";
 import { FloorPlanDrawing } from "@/components/FloorPlanDrawing";
 import { LeadForm } from "@/components/LeadForm";
 import { ListingsMap } from "@/components/listings/ListingsMap";
@@ -16,8 +27,21 @@ import { TourSection } from "@/components/tour/TourSection";
 import { getAgent } from "@/data/agents";
 import { cityOf, getArea } from "@/data/areas";
 import { getProperty, properties } from "@/data/properties";
+import { site } from "@/lib/site";
+import type { Property } from "@/lib/types";
 import { shortMoney } from "@/lib/filters";
-import { formatCompactMoney, formatDate, formatMoney, formatNumber, formatPrice, has3DTour, sqftToSqm, sqYards, statusLabels, typeLabels } from "@/lib/format";
+import {
+  formatCompactMoney,
+  formatDate,
+  formatMoney,
+  formatNumber,
+  formatPrice,
+  has3DTour,
+  sqftToSqm,
+  sqYards,
+  statusLabels,
+  typeLabels,
+} from "@/lib/format";
 import { panoTourFor } from "@/lib/panoramas";
 import { similarProperties } from "@/lib/search";
 
@@ -25,18 +49,85 @@ export function generateStaticParams() {
   return properties.map((p) => ({ slug: p.slug }));
 }
 
-export async function generateMetadata({ params }: PageProps<"/properties/[slug]">): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: PageProps<"/properties/[slug]">): Promise<Metadata> {
   const { slug } = await params;
   const p = getProperty(slug);
   if (!p) return { title: "Property not found" };
   return {
     title: `${p.title} – ${formatPrice(p)}`,
     description: p.summary,
-    openGraph: { title: p.title, description: p.summary, images: [`${p.images[0]}?auto=format&fit=crop&w=1200&q=75`] },
+    alternates: { canonical: `/properties/${p.slug}` },
+    openGraph: {
+      title: p.title,
+      description: p.summary,
+      images: [`${p.images[0]}?auto=format&fit=crop&w=1200&q=75`],
+    },
   };
 }
 
-export default async function PropertyPage({ params }: PageProps<"/properties/[slug]">) {
+const schemaType: Record<Property["type"], string> = {
+  villa: "SingleFamilyResidence",
+  house: "SingleFamilyResidence",
+  townhouse: "House",
+  apartment: "Apartment",
+  penthouse: "Apartment",
+  office: "Place",
+  retail: "Place",
+  warehouse: "Place",
+  land: "Place",
+};
+
+/** schema.org RealEstateListing, so search engines can show price, size and location. */
+function listingJsonLd(p: Property) {
+  const city = cityOf(p.area);
+  const pin = p.address.match(/\b\d{6}\b/)?.[0];
+  return {
+    "@context": "https://schema.org",
+    "@type": "RealEstateListing",
+    name: p.title,
+    description: p.summary,
+    url: `${site.url}/properties/${p.slug}`,
+    datePosted: p.listedOn,
+    image: p.images
+      .slice(0, 3)
+      .map((i) => `${i}?auto=format&fit=crop&w=1200&q=75`),
+    offers: {
+      "@type": "Offer",
+      price: p.price,
+      priceCurrency: "INR",
+      businessFunction:
+        p.purpose === "rent"
+          ? "http://purl.org/goodrelations/v1#LeaseOut"
+          : "http://purl.org/goodrelations/v1#Sell",
+      availability: "https://schema.org/InStock",
+    },
+    about: {
+      "@type": schemaType[p.type],
+      ...(p.beds ? { numberOfBedrooms: p.beds, numberOfRooms: p.beds } : {}),
+      ...(p.baths ? { numberOfBathroomsTotal: p.baths } : {}),
+      floorSize: {
+        "@type": "QuantitativeValue",
+        value: p.sqft,
+        unitCode: "FTK",
+      },
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: p.address,
+        addressLocality: city?.name,
+        addressRegion: city?.state,
+        ...(pin ? { postalCode: pin } : {}),
+        addressCountry: "IN",
+      },
+      geo: { "@type": "GeoCoordinates", latitude: p.lat, longitude: p.lng },
+    },
+  };
+}
+
+export default async function PropertyPage({
+  params,
+}: PageProps<"/properties/[slug]">) {
   const { slug } = await params;
   const p = getProperty(slug);
   if (!p) notFound();
@@ -54,21 +145,39 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
   const facts: [string, string][] = [
     ["Type", typeLabels[p.type]],
     ["Listing", p.purpose === "rent" ? "For rent" : "For sale"],
-    ["Status", p.possession && p.status === "off-plan" ? `Under construction · possession ${p.possession}` : statusLabels[p.status]],
+    [
+      "Status",
+      p.possession && p.status === "off-plan"
+        ? `Under construction · possession ${p.possession}`
+        : statusLabels[p.status],
+    ],
   ];
   if (p.type === "land") {
-    facts.push(["Plot area", `${formatNumber(p.sqft)} sq ft · ${formatNumber(sqYards(p.sqft))} sq yd · ${formatNumber(sqftToSqm(p.sqft))} m²`]);
+    facts.push([
+      "Plot area",
+      `${formatNumber(p.sqft)} sq ft · ${formatNumber(sqYards(p.sqft))} sq yd · ${formatNumber(sqftToSqm(p.sqft))} m²`,
+    ]);
   } else {
-    facts.push(["Carpet area", `${formatNumber(p.sqft)} sq ft · ${formatNumber(sqftToSqm(p.sqft))} m²`]);
-    if (p.superArea) facts.push(["Super built-up area", `${formatNumber(p.superArea)} sq ft`]);
+    facts.push([
+      "Carpet area",
+      `${formatNumber(p.sqft)} sq ft · ${formatNumber(sqftToSqm(p.sqft))} m²`,
+    ]);
+    if (p.superArea)
+      facts.push(["Super built-up area", `${formatNumber(p.superArea)} sq ft`]);
   }
-  if (p.purpose === "sale") facts.push([p.type === "land" ? "Price per sq ft" : "Price per sq ft (carpet)", formatMoney(Math.round(p.price / p.sqft))]);
+  if (p.purpose === "sale")
+    facts.push([
+      p.type === "land" ? "Price per sq ft" : "Price per sq ft (carpet)",
+      formatMoney(Math.round(p.price / p.sqft)),
+    ]);
   if (p.floor) facts.push(["Floor", p.floor]);
   if (p.facing) facts.push(["Facing", p.facing]);
   if (p.furnishing) facts.push(["Furnishing", p.furnishing]);
   if (p.parking) facts.push(["Car parking", `${p.parking} covered`]);
-  if (p.maintenance) facts.push(["Maintenance", `${formatMoney(p.maintenance)} /month`]);
-  if (p.deposit) facts.push(["Security deposit", formatCompactMoney(p.deposit)]);
+  if (p.maintenance)
+    facts.push(["Maintenance", `${formatMoney(p.maintenance)} /month`]);
+  if (p.deposit)
+    facts.push(["Security deposit", formatCompactMoney(p.deposit)]);
   if (p.builder) facts.push(["Builder", p.builder]);
   if (p.yearBuilt) facts.push(["Year built", String(p.yearBuilt)]);
   if (p.land) facts.push(["Approval", p.land.zoning]);
@@ -76,13 +185,17 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
 
   return (
     <article className="pb-24 lg:pb-0">
+      <JsonLd data={listingJsonLd(p)} />
       {/* Breadcrumb */}
       <div className="container-x pt-6 text-xs text-muted">
         <Link href="/" className="hover:text-ink">
           Home
         </Link>{" "}
         /{" "}
-        <Link href={`/properties?purpose=${p.purpose}`} className="hover:text-ink">
+        <Link
+          href={`/properties?purpose=${p.purpose}`}
+          className="hover:text-ink"
+        >
           {p.purpose === "rent" ? "For rent" : "For sale"}
         </Link>{" "}
         / <span className="text-ink">{p.title}</span>
@@ -93,9 +206,17 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
         <div>
           <div className="mb-3 flex flex-wrap gap-2">
             <span className="chip">{typeLabels[p.type]}</span>
-            <span className="chip">{p.purpose === "rent" ? "For rent" : "For sale"}</span>
-            {p.status === "off-plan" && <span className="chip border-gold text-gold-dark">Under construction · {p.possession}</span>}
-            {p.status === "ready" && p.purpose === "sale" && p.type !== "land" && <span className="chip">Ready to move</span>}
+            <span className="chip">
+              {p.purpose === "rent" ? "For rent" : "For sale"}
+            </span>
+            {p.status === "off-plan" && (
+              <span className="chip border-gold text-gold-dark">
+                Under construction · {p.possession}
+              </span>
+            )}
+            {p.status === "ready" &&
+              p.purpose === "sale" &&
+              p.type !== "land" && <span className="chip">Ready to move</span>}
             {p.rera && (
               <span className="chip border-success/40 text-success">
                 <ShieldCheck className="size-3.5" /> RERA registered
@@ -107,7 +228,9 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
               </span>
             )}
           </div>
-          <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl">{p.title}</h1>
+          <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl">
+            {p.title}
+          </h1>
           <p className="mt-2 flex items-center gap-1.5 text-muted">
             <MapPin className="size-4" /> {p.address}
             {city && <span>· {city.name}</span>}
@@ -115,13 +238,20 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
         </div>
         <div className="flex items-center gap-3 md:flex-col md:items-end">
           <div className="md:text-right">
-            <p className="text-3xl font-bold tracking-tight">{formatPrice(p)}</p>
+            <p className="text-3xl font-bold tracking-tight">
+              {formatPrice(p)}
+            </p>
             {p.purpose === "sale" && (
               <p className="text-sm text-muted">
-                {formatMoney(Math.round(p.price / p.sqft))} per sq ft{p.type !== "land" && " (carpet)"}
+                {formatMoney(Math.round(p.price / p.sqft))} per sq ft
+                {p.type !== "land" && " (carpet)"}
               </p>
             )}
-            {p.purpose === "rent" && p.deposit && <p className="text-sm text-muted">Deposit {formatCompactMoney(p.deposit)}</p>}
+            {p.purpose === "rent" && p.deposit && (
+              <p className="text-sm text-muted">
+                Deposit {formatCompactMoney(p.deposit)}
+              </p>
+            )}
           </div>
           <div className="flex gap-2">
             <ShareButton title={p.title} />
@@ -131,7 +261,12 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
       </header>
 
       <div className="container-x">
-        <Gallery images={p.images} title={p.title} has3D={tour} hasPlan={Boolean(p.floorPlan)} />
+        <Gallery
+          images={p.images}
+          title={p.title}
+          has3D={tour}
+          hasPlan={Boolean(p.floorPlan)}
+        />
       </div>
 
       {/* 3D tour */}
@@ -139,8 +274,14 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
         <section id="tour" className="container-x scroll-mt-28 pt-14">
           <div className="mb-5 flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
             <div>
-              <p className="eyebrow">{pano ? "Virtual tour · 360° photos & 3D" : "Interactive 3D tour"}</p>
-              <h2 className="h-section mt-2">{p.land ? "Explore the plot in 3D" : "Walk through every room"}</h2>
+              <p className="eyebrow">
+                {pano
+                  ? "Virtual tour · 360° photos & 3D"
+                  : "Interactive 3D tour"}
+              </p>
+              <h2 className="h-section mt-2">
+                {p.land ? "Explore the plot in 3D" : "Walk through every room"}
+              </h2>
             </div>
             <p className="max-w-md text-sm text-muted">
               {p.land
@@ -150,7 +291,14 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
                   : "Spin the whole home in dollhouse view, walk room to room at eye level, or switch to the floor plan."}
             </p>
           </div>
-          <TourSection plan={p.floorPlan} land={p.land} title={p.title} poster={p.images[1] ?? p.images[0]} matterportId={p.matterportId} pano={pano} />
+          <TourSection
+            plan={p.floorPlan}
+            land={p.land}
+            title={p.title}
+            poster={p.images[1] ?? p.images[0]}
+            matterportId={p.matterportId}
+            pano={pano}
+          />
         </section>
       )}
 
@@ -164,8 +312,9 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
                 <p className="mt-4 flex items-start gap-2 rounded-xl bg-cream px-4 py-3 text-sm">
                   <ShieldCheck className="mt-0.5 size-4 shrink-0 text-success" />
                   <span>
-                    RERA registration no. <strong>{p.rera}</strong>. Always verify the number on your state&apos;s RERA website before you pay a booking
-                    amount.
+                    RERA registration no. <strong>{p.rera}</strong>. Always
+                    verify the number on your state&apos;s RERA website before
+                    you pay a booking amount.
                   </span>
                 </p>
               )}
@@ -184,7 +333,8 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
             <section>
               <h2 className="h-section text-2xl sm:text-3xl">Payment plan</h2>
               <p className="mt-2 text-muted">
-                Construction-linked plan by {p.paymentPlan.developer} · Possession {p.paymentPlan.handover}
+                Construction-linked plan by {p.paymentPlan.developer} ·
+                Possession {p.paymentPlan.handover}
               </p>
               <div className="mt-5 grid gap-4 sm:grid-cols-3">
                 {[
@@ -195,7 +345,11 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
                   <div key={label as string} className="card p-5">
                     <p className="font-serif text-4xl text-gold-dark">{pct}%</p>
                     <p className="mt-1 font-semibold">{label}</p>
-                    <p className="text-sm text-muted">{formatCompactMoney(Math.round((p.price * (pct as number)) / 100))}</p>
+                    <p className="text-sm text-muted">
+                      {formatCompactMoney(
+                        Math.round((p.price * (pct as number)) / 100),
+                      )}
+                    </p>
                   </div>
                 ))}
               </div>
@@ -203,7 +357,9 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
           )}
 
           <section>
-            <h2 className="h-section text-2xl sm:text-3xl">About this property</h2>
+            <h2 className="h-section text-2xl sm:text-3xl">
+              About this property
+            </h2>
             <p className="mt-4 text-lg leading-relaxed">{p.summary}</p>
             <div className="mt-4 space-y-4 leading-relaxed text-ink/80">
               {p.description.map((d, i) => (
@@ -240,7 +396,10 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
           {p.floorPlan && (
             <section id="floorplan" className="scroll-mt-28">
               <h2 className="h-section text-2xl sm:text-3xl">Floor plan</h2>
-              <p className="mt-2 mb-5 text-sm text-muted">Room sizes are approximate. Walls, doors and windows match the 3D tour.</p>
+              <p className="mt-2 mb-5 text-sm text-muted">
+                Room sizes are approximate. Walls, doors and windows match the
+                3D tour.
+              </p>
               <FloorPlanDrawing plan={p.floorPlan} />
             </section>
           )}
@@ -260,7 +419,8 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
                   slug: p.slug,
                   title: p.title,
                   priceLabel: formatPrice(p),
-                  pinLabel: shortMoney(p.price) + (p.purpose === "rent" ? "/mo" : ""),
+                  pinLabel:
+                    shortMoney(p.price) + (p.purpose === "rent" ? "/mo" : ""),
                   address: p.address,
                   image: p.images[0],
                   lat: p.lat,
@@ -272,8 +432,12 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
 
           {p.purpose === "sale" && (
             <section>
-              <h2 className="h-section text-2xl sm:text-3xl">Home loan EMI calculator</h2>
-              <p className="mt-2 mb-5 text-sm text-muted">See what your monthly EMI could look like.</p>
+              <h2 className="h-section text-2xl sm:text-3xl">
+                Home loan EMI calculator
+              </h2>
+              <p className="mt-2 mb-5 text-sm text-muted">
+                See what your monthly EMI could look like.
+              </p>
               <EmiCalculator initialPrice={p.price} />
             </section>
           )}
@@ -284,15 +448,27 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
           <div className="card space-y-5 p-6 lg:sticky lg:top-32">
             {agent && (
               <div className="flex items-center gap-4">
-                <Image src={agent.photo} alt={agent.name} width={64} height={64} className="size-16 rounded-full object-cover" />
+                <Image
+                  src={agent.photo}
+                  alt={agent.name}
+                  width={64}
+                  height={64}
+                  className="size-16 rounded-full object-cover"
+                />
                 <div>
-                  <Link href={`/agents/${agent.slug}`} className="font-semibold hover:text-gold-dark">
+                  <Link
+                    href={`/agents/${agent.slug}`}
+                    className="font-semibold hover:text-gold-dark"
+                  >
                     {agent.name}
                   </Link>
                   <p className="text-xs text-muted">{agent.title}</p>
                   <p className="mt-1 flex items-center gap-1 text-xs font-semibold">
-                    <Star className="size-3.5 fill-gold text-gold" /> {agent.rating.toFixed(1)}
-                    <span className="font-normal text-muted">· {agent.dealsClosed} deals</span>
+                    <Star className="size-3.5 fill-gold text-gold" />{" "}
+                    {agent.rating.toFixed(1)}
+                    <span className="font-normal text-muted">
+                      · {agent.dealsClosed} deals
+                    </span>
                     <BadgeCheck className="size-3.5 text-success" />
                   </p>
                 </div>
@@ -300,19 +476,34 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
             )}
             {agent && (
               <div className="grid grid-cols-3 gap-2">
-                <a href={`tel:${agent.phone.replace(/[^+\d]/g, "")}`} className="btn btn-outline flex-col gap-1 px-2 py-2.5 text-xs">
+                <a
+                  href={`tel:${agent.phone.replace(/[^+\d]/g, "")}`}
+                  className="btn btn-outline flex-col gap-1 px-2 py-2.5 text-xs"
+                >
                   <Phone className="size-4" /> Call
                 </a>
-                <a href={whatsapp} target="_blank" rel="noreferrer" className="btn btn-outline flex-col gap-1 px-2 py-2.5 text-xs">
+                <a
+                  href={whatsapp}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn btn-outline flex-col gap-1 px-2 py-2.5 text-xs"
+                >
                   <MessageCircle className="size-4" /> WhatsApp
                 </a>
-                <a href={`mailto:${agent.email}?subject=${encodeURIComponent(p.title)}`} className="btn btn-outline flex-col gap-1 px-2 py-2.5 text-xs">
+                <a
+                  href={`mailto:${agent.email}?subject=${encodeURIComponent(p.title)}`}
+                  className="btn btn-outline flex-col gap-1 px-2 py-2.5 text-xs"
+                >
                   <Mail className="size-4" /> Email
                 </a>
               </div>
             )}
             <div className="border-t border-line pt-5">
-              <p className="mb-3 font-serif text-lg">{p.type === "land" || p.status === "off-plan" ? "Book a site visit" : "Book a visit"}</p>
+              <p className="mb-3 font-serif text-lg">
+                {p.type === "land" || p.status === "off-plan"
+                  ? "Book a site visit"
+                  : "Book a visit"}
+              </p>
               <LeadForm
                 topic="viewing"
                 property={p.slug}
@@ -343,12 +534,22 @@ export default async function PropertyPage({ params }: PageProps<"/properties/[s
             <p className="truncate text-xs text-muted">{p.title}</p>
           </div>
           {agent && (
-            <a href={`tel:${agent.phone.replace(/[^+\d]/g, "")}`} className="btn btn-outline px-3" aria-label="Call advisor">
+            <a
+              href={`tel:${agent.phone.replace(/[^+\d]/g, "")}`}
+              className="btn btn-outline px-3"
+              aria-label="Call advisor"
+            >
               <Phone className="size-4" />
             </a>
           )}
           {whatsapp && (
-            <a href={whatsapp} target="_blank" rel="noreferrer" className="btn btn-outline px-3" aria-label="WhatsApp advisor">
+            <a
+              href={whatsapp}
+              target="_blank"
+              rel="noreferrer"
+              className="btn btn-outline px-3"
+              aria-label="WhatsApp advisor"
+            >
               <MessageCircle className="size-4" />
             </a>
           )}

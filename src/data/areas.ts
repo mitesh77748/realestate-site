@@ -2,13 +2,13 @@ import type { Area } from "@/lib/types";
 import { img } from "@/lib/images";
 
 export const cities = [
-  { slug: "mumbai", name: "Mumbai", image: img.mumbaiSeaLink },
-  { slug: "bengaluru", name: "Bengaluru", image: img.bengaluruCity },
-  { slug: "pune", name: "Pune", image: img.puneCity },
-  { slug: "gurugram", name: "Gurugram", image: img.gurugramCity },
-  { slug: "hyderabad", name: "Hyderabad", image: img.hyderabadCity },
-  { slug: "noida", name: "Noida", image: img.noidaTowers },
-  { slug: "chennai", name: "Chennai", image: img.inTowersCluster },
+  { slug: "mumbai", name: "Mumbai", state: "Maharashtra", image: img.mumbaiSeaLink },
+  { slug: "bengaluru", name: "Bengaluru", state: "Karnataka", image: img.bengaluruCity },
+  { slug: "pune", name: "Pune", state: "Maharashtra", image: img.puneCity },
+  { slug: "gurugram", name: "Gurugram", state: "Haryana", image: img.gurugramCity },
+  { slug: "hyderabad", name: "Hyderabad", state: "Telangana", image: img.hyderabadCity },
+  { slug: "noida", name: "Noida", state: "Uttar Pradesh", image: img.noidaTowers },
+  { slug: "chennai", name: "Chennai", state: "Tamil Nadu", image: img.inTowersCluster },
 ] as const;
 
 export type CitySlug = (typeof cities)[number]["slug"];

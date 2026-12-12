@@ -5,6 +5,8 @@
 export const site = {
   name: "Aurelia Estates",
   shortName: "Aurelia",
+  /** Live address of the site. Used for the sitemap, share previews and search engines. */
+  url: "https://www.aurelia-estates.example",
   tagline: "Homes worth stepping inside",
   description:
     "Buy, rent and invest in flats, villas, new projects, offices and plots across India. Walk through every home in 3D before you visit.",
