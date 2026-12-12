@@ -1,4 +1,5 @@
 import { resolve4, resolveMx } from "node:dns/promises";
+import { parsePhoneNumberFromString } from "libphonenumber-js/max";
 
 /*
  * Checks an email and mobile number before an enquiry is accepted. Nothing here contacts the
@@ -76,14 +77,18 @@ export async function checkEmail(email: string): Promise<string | undefined> {
     return `${domain} cannot receive email. Please check the spelling.`;
 }
 
-/** Indian mobile (+91 / 0 optional, starts 6–9) or any international number with a + prefix. */
-const MOBILE = /^(?:(?:\+91|91|0)?([6-9]\d{9})|\+(?!91)(\d{7,15}))$/;
-
+/**
+ * Checks the number against the official numbering plan of its country (Google's libphonenumber
+ * data): it must be a real, in-use mobile range. Numbers without a + are read as Indian.
+ */
 export function checkPhone(phone: string): string | undefined {
-  const m = MOBILE.exec(phone.replace(/[\s-]/g, ""));
-  if (!m)
-    return "Please enter a 10-digit mobile number (NRIs: include your country code).";
-  const digits = m[1] ?? m[2];
+  const n = parsePhoneNumberFromString(phone.replace(/[\s-]/g, ""), "IN");
+  if (!n || !n.isValid())
+    return "Please enter a valid mobile number (NRIs: include your country code, e.g. +44).";
+  const type = n.getType();
+  if (type && type !== "MOBILE" && type !== "FIXED_LINE_OR_MOBILE")
+    return "Please enter a mobile number that has WhatsApp, not a landline.";
+  const digits = n.nationalNumber;
   // Numbers people type to get past a form: one repeated digit, or a straight count.
   if (
     /^(\d)\1+$/.test(digits) ||
@@ -91,4 +96,10 @@ export function checkPhone(phone: string): string | undefined {
     "98765432109876543210".includes(digits)
   )
     return "Please enter your real WhatsApp / mobile number.";
+}
+
+/** The number written the standard way (+91 98200 12345), for emails and the WhatsApp link. */
+export function formatPhone(phone: string) {
+  const n = parsePhoneNumberFromString(phone.replace(/[\s-]/g, ""), "IN");
+  return n?.isValid() ? n.formatInternational() : phone;
 }

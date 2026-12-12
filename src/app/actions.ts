@@ -1,14 +1,18 @@
 "use server";
 
-import { deliverLead, type Lead } from "@/lib/leads";
-import { checkEmail, checkPhone } from "@/lib/verify";
+import { canEmail, deliverLead, sendCode, type Lead } from "@/lib/leads";
+import { checkCode, newCode } from "@/lib/otp";
+import { checkEmail, checkPhone, formatPhone } from "@/lib/verify";
 
 type Field = "name" | "email" | "phone" | "address" | "message" | "viewing";
 
 export type LeadState = {
   ok: boolean;
   message: string;
-  errors?: Partial<Record<"name" | "email" | "phone", string>>;
+  errors?: Partial<Record<"name" | "email" | "phone" | "code", string>>;
+  /** Set while the visitor still has to type the code we emailed them. */
+  step?: "code";
+  token?: string;
   /** What the visitor typed, so the form can be refilled after an error (React resets forms after an action). */
   values?: Partial<Record<Field, string>>;
 } | null;
@@ -56,6 +60,58 @@ export async function sendLead(
       errors,
       values: { name, email, phone, address, message, viewing },
     };
+  }
+
+  lead.phone = formatPhone(lead.phone);
+  const { name, email, phone, address, message, viewing } = lead;
+  const values = { name, email, phone, address, message, viewing };
+
+  // Prove the email is theirs: we email a 6-digit code and they type it in.
+  if (canEmail()) {
+    const token = get("token");
+    const code = get("code").replace(/\D/g, "");
+    const result =
+      token && !get("resend") ? checkCode(token, lead.email, code) : "invalid";
+    if (result === "wrong")
+      return {
+        ok: false,
+        step: "code",
+        token,
+        message: "",
+        errors: {
+          code: "That code is not right. Please check the email and try again.",
+        },
+        values,
+      };
+    if (result !== "ok") {
+      const fresh = newCode(lead.email);
+      const sent = await sendCode(lead.email, fresh.code).catch((e) => {
+        console.error(
+          "[lead] code email failed:",
+          e instanceof Error ? e.message : e,
+        );
+        return "failed" as const;
+      });
+      if (sent === "sent")
+        return {
+          ok: false,
+          step: "code",
+          token: fresh.token,
+          message:
+            result === "expired"
+              ? "That code expired, so we sent a new one."
+              : `We sent a 6-digit code to ${lead.email}. Enter it below to send your enquiry.`,
+          values,
+        };
+      return {
+        ok: false,
+        message:
+          sent === "limit"
+            ? "Too many codes were sent to this email today. Please call or WhatsApp us instead."
+            : "We couldn't email a code just now. Please try again, or call or WhatsApp us.",
+        values,
+      };
+    }
   }
 
   const { ok, confirmed } = await deliverLead(lead);

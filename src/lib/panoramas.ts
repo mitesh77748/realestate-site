@@ -9,10 +9,23 @@ import type { Property } from "./types";
  * put the JPGs in /public/tours/<listing>/ and give the listing its own `panoTour`.
  */
 export type PanoHotspot = { to: string; u: number; v: number };
-export type PanoRoom = { id: string; name: string; src: string; preview: string; start: number; hotspots: PanoHotspot[] };
+export type PanoRoom = {
+  id: string;
+  name: string;
+  src: string;
+  preview: string;
+  start: number;
+  hotspots: PanoHotspot[];
+};
 export type PanoTour = { rooms: PanoRoom[]; sample: boolean };
 
-const room = (id: string, name: string, file: string, start: number, hotspots: PanoHotspot[]): PanoRoom => ({
+const room = (
+  id: string,
+  name: string,
+  file: string,
+  start: number,
+  hotspots: PanoHotspot[],
+): PanoRoom => ({
   id,
   name,
   src: `/tours/${file}.jpg`,
@@ -37,7 +50,9 @@ export const apartmentTour: PanoTour = {
       { to: "living", u: 0.13, v: 0.52 },
       { to: "bath", u: 0.965, v: 0.55 },
     ]),
-    room("bath", "En-suite bathroom", "en-suite", 0.56, [{ to: "bedroom", u: 0.565, v: 0.55 }]),
+    room("bath", "En-suite bathroom", "en-suite", 0.56, [
+      { to: "bedroom", u: 0.565, v: 0.55 },
+    ]),
   ],
 };
 
@@ -57,14 +72,19 @@ export const villaTour: PanoTour = {
       { to: "lounge", u: 0.183, v: 0.52 },
       { to: "bath", u: 0.27, v: 0.5 },
     ]),
-    room("bath", "Bathroom", "bathroom", 0.45, [{ to: "master", u: 0.745, v: 0.5 }]),
+    room("bath", "Bathroom", "bathroom", 0.45, [
+      { to: "master", u: 0.745, v: 0.5 },
+    ]),
   ],
 };
 
 /** The 360° tour to show for a listing: its own, or a sample for homes. */
-export function panoTourFor(p: Pick<Property, "type" | "panoTour">): PanoTour | undefined {
+export function panoTourFor(
+  p: Pick<Property, "type" | "panoTour">,
+): PanoTour | undefined {
   if (p.panoTour) return p.panoTour;
   if (p.type === "apartment" || p.type === "penthouse") return apartmentTour;
-  if (p.type === "villa" || p.type === "house" || p.type === "townhouse") return villaTour;
+  if (p.type === "villa" || p.type === "house" || p.type === "townhouse")
+    return villaTour;
   return undefined;
 }

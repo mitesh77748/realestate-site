@@ -40,31 +40,66 @@ export type WallRun = {
   extendEnd: boolean;
 };
 
-export type RoomSideInfo = { side: Side; length: number; solid: number; doors: number; windows: number };
+export type RoomSideInfo = {
+  side: Side;
+  length: number;
+  solid: number;
+  doors: number;
+  windows: number;
+};
 
 export const isOutdoor = (r: Pick<Room, "type">) => OUTDOOR.includes(r.type);
 export const roomLevel = (r: Pick<Room, "level">) => r.level ?? 0;
 
-type Edge = { orient: "h" | "v"; coord: number; from: number; to: number; room: string; outdoor: boolean };
+type Edge = {
+  orient: "h" | "v";
+  coord: number;
+  from: number;
+  to: number;
+  room: string;
+  outdoor: boolean;
+};
 
 function edgesOf(r: Room, outdoor: boolean): Edge[] {
   return [
     { orient: "h", coord: r.z, from: r.x, to: r.x + r.w, room: r.id, outdoor },
-    { orient: "h", coord: r.z + r.d, from: r.x, to: r.x + r.w, room: r.id, outdoor },
+    {
+      orient: "h",
+      coord: r.z + r.d,
+      from: r.x,
+      to: r.x + r.w,
+      room: r.id,
+      outdoor,
+    },
     { orient: "v", coord: r.x, from: r.z, to: r.z + r.d, room: r.id, outdoor },
-    { orient: "v", coord: r.x + r.w, from: r.z, to: r.z + r.d, room: r.id, outdoor },
+    {
+      orient: "v",
+      coord: r.x + r.w,
+      from: r.z,
+      to: r.z + r.d,
+      room: r.id,
+      outdoor,
+    },
   ];
 }
 
 /** Which side of `room` a run sits on. */
-export function sideOf(run: Pick<WallRun, "orient" | "coord">, room: Room): Side {
-  if (run.orient === "h") return Math.abs(run.coord - room.z) < EPS ? "back" : "front";
+export function sideOf(
+  run: Pick<WallRun, "orient" | "coord">,
+  room: Room,
+): Side {
+  if (run.orient === "h")
+    return Math.abs(run.coord - room.z) < EPS ? "back" : "front";
   return Math.abs(run.coord - room.x) < EPS ? "left" : "right";
 }
 
 const pairKey = (a: string, b: string) => [a, b].sort().join("+");
 
-export function computeWalls(plan: FloorPlan, level: number, sillHeight = 0.9): WallRun[] {
+export function computeWalls(
+  plan: FloorPlan,
+  level: number,
+  sillHeight = 0.9,
+): WallRun[] {
   const onLevel = plan.rooms.filter((r) => roomLevel(r) === level);
   const byId = new Map(onLevel.map((r) => [r.id, r]));
   const openPairs = new Set((plan.open ?? []).map(([a, b]) => pairKey(a, b)));
@@ -81,18 +116,32 @@ export function computeWalls(plan: FloorPlan, level: number, sillHeight = 0.9): 
   // 2. Split each line into pieces and see which rooms touch each piece.
   const runs: WallRun[] = [];
   for (const edges of groups.values()) {
-    const points = [...new Set(edges.flatMap((e) => [e.from, e.to]).map((n) => Math.round(n * 1000) / 1000))].sort((a, b) => a - b);
+    const points = [
+      ...new Set(
+        edges
+          .flatMap((e) => [e.from, e.to])
+          .map((n) => Math.round(n * 1000) / 1000),
+      ),
+    ].sort((a, b) => a - b);
     let current: WallRun | null = null;
     let currentKey = "";
     for (let i = 0; i < points.length - 1; i++) {
       const a = points[i];
       const b = points[i + 1];
       if (b - a < EPS) continue;
-      const covering = edges.filter((e) => e.from <= a + EPS && e.to >= b - EPS);
-      const indoor = [...new Set(covering.filter((e) => !e.outdoor).map((e) => e.room))];
+      const covering = edges.filter(
+        (e) => e.from <= a + EPS && e.to >= b - EPS,
+      );
+      const indoor = [
+        ...new Set(covering.filter((e) => !e.outdoor).map((e) => e.room)),
+      ];
       const outdoor = covering.find((e) => e.outdoor)?.room;
-      const skip = indoor.length === 0 || (indoor.length === 2 && openPairs.has(pairKey(indoor[0], indoor[1])));
-      const key = skip ? "" : `${[...indoor].sort().join("+")}|${outdoor ?? ""}`;
+      const skip =
+        indoor.length === 0 ||
+        (indoor.length === 2 && openPairs.has(pairKey(indoor[0], indoor[1])));
+      const key = skip
+        ? ""
+        : `${[...indoor].sort().join("+")}|${outdoor ?? ""}`;
       if (current && key === currentKey && Math.abs(current.to - a) < EPS) {
         current.to = b;
         continue;
@@ -130,27 +179,47 @@ export function computeWalls(plan: FloorPlan, level: number, sillHeight = 0.9): 
       if (aOut || bOut) {
         const inner = aOut ? b : a;
         const outer = aOut ? a : b;
-        return r.rooms.length === 1 && r.rooms[0] === inner && r.outdoor === outer;
+        return (
+          r.rooms.length === 1 && r.rooms[0] === inner && r.outdoor === outer
+        );
       }
       return r.rooms.length === 2 && r.rooms.includes(a) && r.rooms.includes(b);
     });
     const run = candidates.sort((x, y) => len(y) - len(x))[0];
     if (!run || len(run) < 0.8) continue;
     const glass = aOut || bOut;
-    const width = glass ? Math.min(2.6, Math.max(0.9, len(run) * 0.55)) : Math.min(0.95, len(run) - 0.15);
-    run.openings.push({ kind: glass ? "glass-door" : "door", center: (run.from + run.to) / 2, width });
+    const width = glass
+      ? Math.min(2.6, Math.max(0.9, len(run) * 0.55))
+      : Math.min(0.95, len(run) - 0.15);
+    run.openings.push({
+      kind: glass ? "glass-door" : "door",
+      center: (run.from + run.to) / 2,
+      width,
+    });
   }
 
   // 4. Front door.
   const entrance = byId.get(plan.entrance);
   if (entrance) {
     const wanted = plan.entranceSide ?? "front";
-    const outside = runs.filter((r) => r.exterior && !r.outdoor && r.rooms[0] === entrance.id && r.openings.length === 0);
+    const outside = runs.filter(
+      (r) =>
+        r.exterior &&
+        !r.outdoor &&
+        r.rooms[0] === entrance.id &&
+        r.openings.length === 0,
+    );
     const pick =
-      outside.filter((r) => sideOf(r, entrance) === wanted).sort((x, y) => len(y) - len(x))[0] ??
+      outside
+        .filter((r) => sideOf(r, entrance) === wanted)
+        .sort((x, y) => len(y) - len(x))[0] ??
       outside.sort((x, y) => len(y) - len(x))[0];
     if (pick && len(pick) >= 0.9) {
-      pick.openings.push({ kind: "entrance", center: (pick.from + pick.to) / 2, width: Math.min(1.2, len(pick) - 0.2) });
+      pick.openings.push({
+        kind: "entrance",
+        center: (pick.from + pick.to) / 2,
+        width: Math.min(1.2, len(pick) - 0.2),
+      });
     }
   }
 
@@ -160,12 +229,23 @@ export function computeWalls(plan: FloorPlan, level: number, sillHeight = 0.9): 
     const room = byId.get(run.rooms[0]);
     const l = len(run);
     if (!room || l < 1.4) continue;
-    const small = ["bathroom", "powder", "closet", "laundry", "storage", "garage"].includes(room.type);
+    const small = [
+      "bathroom",
+      "powder",
+      "closet",
+      "laundry",
+      "storage",
+      "garage",
+    ].includes(room.type);
     const shop = room.type === "shop";
     const count = shop ? 1 : Math.max(1, Math.round(l / 5));
     const slot = l / count;
     for (let i = 0; i < count; i++) {
-      const width = shop ? l * 0.8 : small ? Math.min(0.9, slot * 0.4) : Math.min(2.4, slot * 0.55);
+      const width = shop
+        ? l * 0.8
+        : small
+          ? Math.min(0.9, slot * 0.4)
+          : Math.min(2.4, slot * 0.55);
       run.openings.push({
         kind: "window",
         center: run.from + slot * (i + 0.5),
@@ -182,7 +262,10 @@ export function computeWalls(plan: FloorPlan, level: number, sillHeight = 0.9): 
       run.extendEnd = false;
       continue;
     }
-    const neighbours = runs.filter((r) => r !== run && r.orient === "h" && Math.abs(r.coord - run.coord) < EPS);
+    const neighbours = runs.filter(
+      (r) =>
+        r !== run && r.orient === "h" && Math.abs(r.coord - run.coord) < EPS,
+    );
     run.extendStart = !neighbours.some((r) => Math.abs(r.to - run.from) < EPS);
     run.extendEnd = !neighbours.some((r) => Math.abs(r.from - run.to) < EPS);
   }
@@ -200,10 +283,26 @@ export function roomSides(room: Room, runs: WallRun[]): RoomSideInfo[] {
     let windows = 0;
     for (const run of runs) {
       if (!run.rooms.includes(room.id)) continue;
-      if (side === "back" && !(run.orient === "h" && Math.abs(run.coord - room.z) < EPS)) continue;
-      if (side === "front" && !(run.orient === "h" && Math.abs(run.coord - (room.z + room.d)) < EPS)) continue;
-      if (side === "left" && !(run.orient === "v" && Math.abs(run.coord - room.x) < EPS)) continue;
-      if (side === "right" && !(run.orient === "v" && Math.abs(run.coord - (room.x + room.w)) < EPS)) continue;
+      if (
+        side === "back" &&
+        !(run.orient === "h" && Math.abs(run.coord - room.z) < EPS)
+      )
+        continue;
+      if (
+        side === "front" &&
+        !(run.orient === "h" && Math.abs(run.coord - (room.z + room.d)) < EPS)
+      )
+        continue;
+      if (
+        side === "left" &&
+        !(run.orient === "v" && Math.abs(run.coord - room.x) < EPS)
+      )
+        continue;
+      if (
+        side === "right" &&
+        !(run.orient === "v" && Math.abs(run.coord - (room.x + room.w)) < EPS)
+      )
+        continue;
       // Only the part of the run along this room counts.
       const lo = run.orient === "h" ? room.x : room.z;
       const hi = lo + length;
@@ -212,7 +311,8 @@ export function roomSides(room: Room, runs: WallRun[]): RoomSideInfo[] {
       if (to - from <= EPS) continue;
       solid += to - from;
       for (const o of run.openings) {
-        if (o.center + o.width / 2 < from || o.center - o.width / 2 > to) continue;
+        if (o.center + o.width / 2 < from || o.center - o.width / 2 > to)
+          continue;
         if (o.kind === "window") windows++;
         else doors++;
       }
@@ -225,7 +325,10 @@ export function roomSides(room: Room, runs: WallRun[]): RoomSideInfo[] {
 export function rankSides(room: Room, runs: WallRun[]): Side[] {
   const info = roomSides(room, runs);
   const score = (s: RoomSideInfo) =>
-    (s.solid / s.length > 0.8 ? 100 : 0) - s.doors * 60 - s.windows * 15 + s.length;
+    (s.solid / s.length > 0.8 ? 100 : 0) -
+    s.doors * 60 -
+    s.windows * 15 +
+    s.length;
   return info.sort((a, b) => score(b) - score(a)).map((s) => s.side);
 }
 
@@ -247,19 +350,32 @@ export type RoomDoor = {
 };
 
 /** Every door (not window) on the edges of `room`, including glass doors onto terraces. */
-export function roomDoors(room: Room, runs: WallRun[], depth = 0.9): RoomDoor[] {
+export function roomDoors(
+  room: Room,
+  runs: WallRun[],
+  depth = 0.9,
+): RoomDoor[] {
   const out: RoomDoor[] = [];
   for (const run of runs) {
     if (!run.rooms.includes(room.id) && run.outdoor !== room.id) continue;
     const onEdge =
       run.orient === "h"
-        ? Math.abs(run.coord - room.z) < EPS || Math.abs(run.coord - (room.z + room.d)) < EPS
-        : Math.abs(run.coord - room.x) < EPS || Math.abs(run.coord - (room.x + room.w)) < EPS;
+        ? Math.abs(run.coord - room.z) < EPS ||
+          Math.abs(run.coord - (room.z + room.d)) < EPS
+        : Math.abs(run.coord - room.x) < EPS ||
+          Math.abs(run.coord - (room.x + room.w)) < EPS;
     if (!onEdge) continue;
     const lo = run.orient === "h" ? room.x : room.z;
     const hi = lo + (run.orient === "h" ? room.w : room.d);
     const side = sideOf(run, room);
-    const [inX, inZ] = side === "back" ? [0, 1] : side === "front" ? [0, -1] : side === "left" ? [1, 0] : [-1, 0];
+    const [inX, inZ] =
+      side === "back"
+        ? [0, 1]
+        : side === "front"
+          ? [0, -1]
+          : side === "left"
+            ? [1, 0]
+            : [-1, 0];
     for (const o of run.openings) {
       if (o.kind === "window") continue;
       const a = o.center - o.width / 2;
@@ -272,8 +388,18 @@ export function roomDoors(room: Room, runs: WallRun[], depth = 0.9): RoomDoor[] 
       const p1 = run.coord + (run.orient === "h" ? inZ : inX) * depth;
       const clear =
         run.orient === "h"
-          ? { minX: a - 0.1, maxX: b + 0.1, minZ: Math.min(p0, p1), maxZ: Math.max(p0, p1) }
-          : { minX: Math.min(p0, p1), maxX: Math.max(p0, p1), minZ: a - 0.1, maxZ: b + 0.1 };
+          ? {
+              minX: a - 0.1,
+              maxX: b + 0.1,
+              minZ: Math.min(p0, p1),
+              maxZ: Math.max(p0, p1),
+            }
+          : {
+              minX: Math.min(p0, p1),
+              maxX: Math.max(p0, p1),
+              minZ: a - 0.1,
+              maxZ: b + 0.1,
+            };
       out.push(
         run.orient === "h"
           ? { kind: o.kind, x: mid, z: run.coord, inX, inZ, clear }
@@ -286,18 +412,33 @@ export function roomDoors(room: Room, runs: WallRun[], depth = 0.9): RoomDoor[] 
 
 /** Bounding box of rooms on a level (or all levels). */
 export function planBounds(plan: FloorPlan, level?: number) {
-  const rooms = level === undefined ? plan.rooms : plan.rooms.filter((r) => roomLevel(r) === level);
+  const rooms =
+    level === undefined
+      ? plan.rooms
+      : plan.rooms.filter((r) => roomLevel(r) === level);
   const minX = Math.min(...rooms.map((r) => r.x));
   const minZ = Math.min(...rooms.map((r) => r.z));
   const maxX = Math.max(...rooms.map((r) => r.x + r.w));
   const maxZ = Math.max(...rooms.map((r) => r.z + r.d));
-  return { minX, minZ, maxX, maxZ, w: maxX - minX, d: maxZ - minZ, cx: (minX + maxX) / 2, cz: (minZ + maxZ) / 2 };
+  return {
+    minX,
+    minZ,
+    maxX,
+    maxZ,
+    w: maxX - minX,
+    d: maxZ - minZ,
+    cx: (minX + maxX) / 2,
+    cz: (minZ + maxZ) / 2,
+  };
 }
 
 /** Solid pieces of a run after cutting out openings: [from, to] intervals. */
 export function solidPieces(run: WallRun): [number, number][] {
   const cuts = run.openings
-    .map((o) => [o.center - o.width / 2, o.center + o.width / 2] as [number, number])
+    .map(
+      (o) =>
+        [o.center - o.width / 2, o.center + o.width / 2] as [number, number],
+    )
     .sort((a, b) => a[0] - b[0]);
   const out: [number, number][] = [];
   let pos = run.from;

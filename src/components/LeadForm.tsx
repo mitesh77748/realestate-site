@@ -159,15 +159,53 @@ export function LeadForm({
           className="field resize-none"
         />
       </div>
-      {state && !state.ok && (
-        <p className="text-sm text-red-600">{state.message}</p>
+      {state?.step === "code" ? (
+        <div className="space-y-2 rounded-2xl border border-gold/40 bg-cream p-4">
+          <input type="hidden" name="token" value={state.token} />
+          {state.message && <p className="text-sm">{state.message}</p>}
+          <label className="label" htmlFor={`${topic}-code`}>
+            6-digit code from your email
+          </label>
+          <input
+            id={`${topic}-code`}
+            name="code"
+            inputMode="numeric"
+            autoComplete="one-time-code"
+            maxLength={7}
+            placeholder="123456"
+            className="field text-center text-lg tracking-[0.4em]"
+            aria-invalid={Boolean(err.code)}
+            autoFocus
+          />
+          {err.code && <p className="text-xs text-red-600">{err.code}</p>}
+          <p className="text-xs text-muted">
+            No email? Check spam, fix the address above, or{" "}
+            <button
+              type="submit"
+              name="resend"
+              value="1"
+              className="font-semibold text-ink underline"
+            >
+              send a new code
+            </button>
+            .
+          </p>
+        </div>
+      ) : (
+        state &&
+        !state.ok && <p className="text-sm text-red-600">{state.message}</p>
       )}
       <button
         type="submit"
         disabled={pending}
         className="btn btn-gold w-full py-3"
       >
-        <Send className="size-4" /> {pending ? "Sending…" : submitLabel}
+        <Send className="size-4" />{" "}
+        {pending
+          ? "Please wait…"
+          : state?.step === "code"
+            ? "Verify and send"
+            : submitLabel}
       </button>
       <p className="text-center text-[11px] text-muted">
         We reply within one business hour. Your details are never shared.

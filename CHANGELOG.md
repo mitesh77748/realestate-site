@@ -3,7 +3,16 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
-## [0.14.0] – 2026-12-12 · New email design
+## [0.15.0] – 2026-12-12 · Email code check and real mobile numbers
+
+### Added
+- Before an enquiry is sent, the visitor gets a 6-digit code by email and types it into the form. A wrong or someone else's address cannot submit. Codes last 10 minutes, allow 5 tries, and at most 5 codes per address and 300 in total go out per day.
+- Mobile numbers are checked against each country's official numbering plan (libphonenumber-js): landlines and unused ranges are refused, and numbers are saved as +91 98200 12345.
+
+### Not checked
+- Whether a number is on WhatsApp: Meta's official API has no such check, and unofficial checkers risk bans.
+
+ – 2026-12-12 · New email design
 
 ### Changed
 - Both enquiry emails have a branded header, a photo card of the home with price and size, the advisor with call and WhatsApp buttons, and a phone-friendly layout.

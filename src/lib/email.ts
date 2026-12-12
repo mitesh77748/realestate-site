@@ -29,6 +29,8 @@ export type EmailContent = {
   eyebrow: string;
   heading: string;
   intro?: string;
+  /** A one-time code shown large. */
+  code?: string;
   home?: {
     photo: string;
     title: string;
@@ -108,6 +110,13 @@ ${block(
 ${c.intro ? `<div style="margin-top:12px;font-size:15px;line-height:1.6;color:${MUTED}">${esc(c.intro)}</div>` : ""}`,
   "30px 32px 24px",
 )}
+${
+  c.code
+    ? block(
+        `<div style="background:${CREAM};border:1px dashed ${GOLD};border-radius:14px;padding:22px;text-align:center;font-family:'Courier New',monospace;font-size:36px;font-weight:bold;letter-spacing:10px;color:${INK}">${esc(c.code)}</div>`,
+      )
+    : ""
+}
 ${c.home ? block(homeCard(c.home)) : ""}
 ${c.rows.length ? block(rowTable(c.rows)) : ""}
 ${c.person ? block(personCard(c.person), "0 32px 16px") : ""}

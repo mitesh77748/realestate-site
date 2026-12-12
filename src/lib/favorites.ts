@@ -14,7 +14,9 @@ function read(): string[] {
   let list: string[] = EMPTY;
   try {
     const parsed = raw ? JSON.parse(raw) : [];
-    list = Array.isArray(parsed) ? parsed.filter((x) => typeof x === "string") : EMPTY;
+    list = Array.isArray(parsed)
+      ? parsed.filter((x) => typeof x === "string")
+      : EMPTY;
   } catch {
     list = EMPTY;
   }
@@ -38,7 +40,9 @@ export function useSaved() {
 
 export function toggleSaved(slug: string) {
   const list = read();
-  const next = list.includes(slug) ? list.filter((s) => s !== slug) : [...list, slug];
+  const next = list.includes(slug)
+    ? list.filter((s) => s !== slug)
+    : [...list, slug];
   window.localStorage.setItem(KEY, JSON.stringify(next));
   window.dispatchEvent(new Event(EVENT));
 }

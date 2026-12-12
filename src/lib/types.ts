@@ -150,7 +150,15 @@ export type Property = {
   possession?: string;
   /** Super built-up area in sq ft (sqft above is RERA carpet area). */
   superArea?: number;
-  facing?: "North" | "South" | "East" | "West" | "North-East" | "North-West" | "South-East" | "South-West";
+  facing?:
+    | "North"
+    | "South"
+    | "East"
+    | "West"
+    | "North-East"
+    | "North-West"
+    | "South-East"
+    | "South-West";
   /** e.g. "14 of 32". */
   floor?: string;
   furnishing?: "Unfurnished" | "Semi-furnished" | "Fully furnished";

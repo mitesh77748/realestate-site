@@ -20,7 +20,8 @@ export type SearchFilters = {
 
 type RawParams = Record<string, string | string[] | undefined>;
 
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || undefined;
+const one = (v: string | string[] | undefined) =>
+  (Array.isArray(v) ? v[0] : v) || undefined;
 const num = (v: string | string[] | undefined) => {
   const n = Number(one(v));
   return Number.isFinite(n) && n > 0 ? n : undefined;
@@ -37,8 +38,19 @@ export function parseFilters(params: RawParams): SearchFilters {
   return {
     city: city && cities.some((c) => c.slug === city) ? city : undefined,
     purpose: purpose === "sale" || purpose === "rent" ? purpose : undefined,
-    category: category === "residential" || category === "commercial" || category === "land" ? category : undefined,
-    type: type && Object.values(categoryTypes).flat().includes(type as PropertyType) ? (type as PropertyType) : undefined,
+    category:
+      category === "residential" ||
+      category === "commercial" ||
+      category === "land"
+        ? category
+        : undefined,
+    type:
+      type &&
+      Object.values(categoryTypes)
+        .flat()
+        .includes(type as PropertyType)
+        ? (type as PropertyType)
+        : undefined,
     q: one(params.q)?.trim() || undefined,
     minPrice: num(params.minPrice),
     maxPrice: num(params.maxPrice),
@@ -46,7 +58,13 @@ export function parseFilters(params: RawParams): SearchFilters {
     baths: num(params.baths),
     status: status === "ready" || status === "off-plan" ? status : undefined,
     tour: one(params.tour) === "3d" || undefined,
-    sort: sort === "price-asc" || sort === "price-desc" || sort === "size" || sort === "newest" ? sort : undefined,
+    sort:
+      sort === "price-asc" ||
+      sort === "price-desc" ||
+      sort === "size" ||
+      sort === "newest"
+        ? sort
+        : undefined,
   };
 }
 
@@ -54,15 +72,27 @@ function matchesText(p: Property, q: string) {
   const needle = q.toLowerCase();
   const area = areas.find((a) => a.slug === p.area);
   const cityName = cities.find((c) => c.slug === area?.city)?.name ?? "";
-  return [p.title, p.address, area?.name ?? "", cityName, p.area, p.type, p.builder ?? ""].some((s) => s.toLowerCase().includes(needle));
+  return [
+    p.title,
+    p.address,
+    area?.name ?? "",
+    cityName,
+    p.area,
+    p.type,
+    p.builder ?? "",
+  ].some((s) => s.toLowerCase().includes(needle));
 }
 
-export function searchProperties(f: SearchFilters, list: Property[] = properties) {
+export function searchProperties(
+  f: SearchFilters,
+  list: Property[] = properties,
+) {
   const results = list.filter((p) => {
     if (f.purpose && p.purpose !== f.purpose) return false;
     if (f.category && !categoryTypes[f.category].includes(p.type)) return false;
     if (f.type && p.type !== f.type) return false;
-    if (f.city && areas.find((a) => a.slug === p.area)?.city !== f.city) return false;
+    if (f.city && areas.find((a) => a.slug === p.area)?.city !== f.city)
+      return false;
     if (f.status && p.status !== f.status) return false;
     if (f.q && !matchesText(p, f.q)) return false;
     if (f.minPrice && p.price < f.minPrice) return false;
@@ -87,7 +117,11 @@ export function similarProperties(p: Property, count = 3) {
     .filter((o) => o.slug !== p.slug)
     .map((o) => ({
       o,
-      score: (o.type === p.type ? 3 : 0) + (o.purpose === p.purpose ? 2 : 0) + (o.area === p.area ? 2 : 0) - Math.abs(Math.log(o.price / p.price)),
+      score:
+        (o.type === p.type ? 3 : 0) +
+        (o.purpose === p.purpose ? 2 : 0) +
+        (o.area === p.area ? 2 : 0) -
+        Math.abs(Math.log(o.price / p.price)),
     }))
     .sort((a, b) => b.score - a.score)
     .slice(0, count)

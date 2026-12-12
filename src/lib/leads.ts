@@ -365,21 +365,66 @@ export function describeConfirmation(lead: Lead) {
  * Keeps the public form from being used to flood someone, which would get the sending account
  * blocked. Held in memory, so it starts again when the server restarts.
  */
-const sentToday: { to: string; at: number }[] = [];
+type Sent = { to: string; at: number }[];
+const confirmationsSent: Sent = [];
+const codesSent: Sent = [];
 
-function underSendLimit(email: string) {
+function underLimit(
+  log: Sent,
+  email: string,
+  perAddress: number,
+  total: number,
+) {
   const to = email.toLowerCase();
   const dayAgo = Date.now() - 86_400_000;
-  while (sentToday.length && sentToday[0].at < dayAgo) sentToday.shift();
-  if (sentToday.length >= 200) return false;
-  if (sentToday.filter((s) => s.to === to).length >= 3) return false;
-  sentToday.push({ to, at: Date.now() });
+  while (log.length && log[0].at < dayAgo) log.shift();
+  if (log.length >= total) return false;
+  if (log.filter((s) => s.to === to).length >= perAddress) return false;
+  log.push({ to, at: Date.now() });
   return true;
+}
+
+/** True when email can be sent at all, so the form knows whether a code check is possible. */
+export const canEmail = () => Boolean(mailer());
+
+/**
+ * Emails a visitor their 6-digit code. "limit" when this address (5 a day) or the site (300 a day)
+ * has had too many, which protects the sending account from being used to flood people.
+ */
+export async function sendCode(email: string, code: string) {
+  const mail = mailer();
+  if (!mail) return "off" as const;
+  if (!underLimit(codesSent, email, 5, 300)) return "limit" as const;
+  const intro =
+    "Enter this code on the website to confirm your email and send your enquiry. It works for 10 minutes.";
+  await mail.send({
+    fromName: site.name,
+    to: [email],
+    subject: `${code} is your ${site.name} code`,
+    text: `Your code is ${code}\n\n${intro}\n\nIf you did not ask for this code, you can ignore this email.`,
+    html: renderEmail({
+      brand: site.name,
+      preview: `Your code is ${code}`,
+      eyebrow: "Confirm your email",
+      heading: "Your verification code",
+      intro,
+      code,
+      rows: [],
+      buttons: [],
+      footer: `${site.name}. If you did not ask for this code, you can ignore this email. Never share it with anyone.`,
+    }),
+  });
+  return "sent" as const;
 }
 
 async function sendConfirmation(lead: Lead) {
   const mail = mailer();
-  if (!mail || !lead.email || !underSendLimit(lead.email)) return false;
+  if (
+    !mail ||
+    !lead.email ||
+    !underLimit(confirmationsSent, lead.email, 3, 200)
+  )
+    return false;
   const team = teamAddresses()[0];
   await mail.send({
     fromName: site.name,

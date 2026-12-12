@@ -38,12 +38,17 @@ export function bhk(beds: number) {
   return beds === 0 ? "Studio" : `${beds} BHK`;
 }
 
-export const statusLabels = { ready: "Ready to move", "off-plan": "Under construction" } as const;
+export const statusLabels = {
+  ready: "Ready to move",
+  "off-plan": "Under construction",
+} as const;
 
 export function formatDate(iso: string) {
-  return new Intl.DateTimeFormat(site.locale, { day: "numeric", month: "short", year: "numeric" }).format(
-    new Date(`${iso}T12:00:00`),
-  );
+  return new Intl.DateTimeFormat(site.locale, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  }).format(new Date(`${iso}T12:00:00`));
 }
 
 export const typeLabels: Record<PropertyType, string> = {
@@ -98,6 +103,8 @@ export function acres(sqft: number) {
 }
 
 /** True when the listing can be explored in the 3D tour. */
-export function has3DTour(p: Pick<Property, "floorPlan" | "land" | "matterportId">) {
+export function has3DTour(
+  p: Pick<Property, "floorPlan" | "land" | "matterportId">,
+) {
   return Boolean(p.floorPlan || p.land || p.matterportId);
 }
