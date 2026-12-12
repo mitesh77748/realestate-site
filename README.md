@@ -53,6 +53,10 @@ Needs Node 20+.
 
 Every form (site visit, advisor call-back, contact, free valuation) goes through `src/app/actions.ts` and `src/lib/leads.ts`.
 
+**Email from Gmail / Google Workspace (no extra service):** turn on 2-Step Verification for the account, create an app password (Google Account → Security → App passwords), and set `GMAIL_USER`, `GMAIL_APP_PASSWORD` and `LEAD_EMAIL_TO`. Gmail allows about 500 emails a day (2,000 on Workspace). To stay out of spam, the domain needs SPF with `include:_spf.google.com`, DKIM turned on in Google Admin, and a DMARC record.
+
+Or use Resend instead:
+
 1. **Email:** create a free account at [resend.com](https://resend.com), verify your domain, and create an API key.
 2. Copy `.env.example` to `.env.local` (or add the same values in your hosting dashboard, e.g. Vercel → Settings → Environment Variables) and fill in `RESEND_API_KEY`, `LEAD_EMAIL_TO` and `LEAD_EMAIL_FROM`. Set `LEAD_CC_ADVISOR=true` to copy the listing's advisor.
 3. **CRM or Google Sheet (optional):** set `LEAD_WEBHOOK_URL` to any address that accepts JSON: a Zapier/Make hook, a Google Apps Script web app, or your CRM's webhook.

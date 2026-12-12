@@ -1,3 +1,4 @@
+import { createTransport } from "nodemailer";
 import { getAgent } from "@/data/agents";
 import { getProperty } from "@/data/properties";
 import { getArea, cityOf } from "@/data/areas";
@@ -112,20 +113,65 @@ export function describeLead(lead: Lead) {
   return { subject, text, html, advisorEmail: advisor?.email };
 }
 
+const recipients = (value: string | undefined) =>
+  value
+    ?.split(",")
+    .map((s) => s.trim())
+    .filter(Boolean) ?? [];
+
+const advisorCc = (advisorEmail: string | undefined, to: string[]) =>
+  process.env.LEAD_CC_ADVISOR === "true" &&
+  advisorEmail &&
+  !to.includes(advisorEmail)
+    ? [advisorEmail]
+    : undefined;
+
+/**
+ * Email from your own Gmail or Google Workspace account with nodemailer. Needs GMAIL_USER and
+ * GMAIL_APP_PASSWORD (a Google "app password", not the normal one). The sender is always that
+ * account, so Google signs the mail for your domain, which keeps it out of spam.
+ */
+async function sendGmail(lead: Lead) {
+  const user = process.env.GMAIL_USER;
+  // Google shows app passwords in groups of four with spaces.
+  const pass = process.env.GMAIL_APP_PASSWORD?.replace(/\s/g, "");
+  if (!user || !pass) return "skipped" as const;
+  const list = recipients(process.env.LEAD_EMAIL_TO);
+  const to = list.length ? list : [user];
+  const host = process.env.SMTP_HOST || "smtp.gmail.com";
+  const port = Number(process.env.SMTP_PORT) || 465;
+  const local = host === "127.0.0.1" || host === "localhost";
+  const transport = createTransport({
+    host,
+    port,
+    secure: port === 465,
+    // Never send the password over an unencrypted connection (except to this computer, for tests).
+    requireTLS: !local,
+    auth: { user, pass },
+    connectionTimeout: 8_000,
+    greetingTimeout: 8_000,
+    socketTimeout: 10_000,
+  });
+  const { subject, text, html, advisorEmail } = describeLead(lead);
+  await transport.sendMail({
+    from: { name: `${site.name} Leads`, address: user },
+    to,
+    cc: advisorCc(advisorEmail, to),
+    replyTo: lead.email ? { name: lead.name, address: lead.email } : undefined,
+    subject,
+    text,
+    html,
+  });
+  return "sent" as const;
+}
+
 /** Email through Resend's HTTP API (https://resend.com). Needs RESEND_API_KEY, LEAD_EMAIL_TO and LEAD_EMAIL_FROM. */
 async function sendEmail(lead: Lead) {
   const key = process.env.RESEND_API_KEY;
-  const to = process.env.LEAD_EMAIL_TO?.split(",")
-    .map((s) => s.trim())
-    .filter(Boolean);
-  if (!key || !to?.length) return "skipped" as const;
+  const to = recipients(process.env.LEAD_EMAIL_TO);
+  if (!key || !to.length) return "skipped" as const;
   const { subject, text, html, advisorEmail } = describeLead(lead);
-  const cc =
-    process.env.LEAD_CC_ADVISOR === "true" &&
-    advisorEmail &&
-    !to.includes(advisorEmail)
-      ? [advisorEmail]
-      : undefined;
+  const cc = advisorCc(advisorEmail, to);
   const res = await fetch(
     process.env.EMAIL_API_URL || "https://api.resend.com/emails",
     {
@@ -179,7 +225,8 @@ async function sendWebhook(lead: Lead) {
  */
 export async function deliverLead(lead: Lead): Promise<boolean> {
   const results = await Promise.allSettled([
-    sendEmail(lead),
+    // One email per enquiry: Gmail when it is set up, otherwise Resend.
+    process.env.GMAIL_APP_PASSWORD ? sendGmail(lead) : sendEmail(lead),
     sendWebhook(lead),
   ]);
   const sent = results.filter(

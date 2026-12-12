@@ -3,7 +3,13 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
-## [0.10.0] – 2026-12-12 · Enquiries say which home
+## [0.11.0] – 2026-12-12 · Email straight from your Gmail
+
+### Added
+- The website can email each enquiry from your own Gmail or Google Workspace account with nodemailer, without any other service (`GMAIL_USER`, `GMAIL_APP_PASSWORD`). Sends plain text and HTML, replies go to the buyer, and the password is only sent over an encrypted connection.
+- When Gmail is set up it is used instead of Resend, so one enquiry sends one email from the website. The webhook (Autoappy) still runs as before.
+
+ – 2026-12-12 · Enquiries say which home
 
 ### Added
 - "Enquire about this home" button at the top of every listing and on the mobile bar. It jumps to the enquiry form.
