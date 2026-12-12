@@ -55,6 +55,14 @@ function homeCardFor(p: NonNullable<ReturnType<typeof getProperty>>) {
   };
 }
 
+/**
+ * A short reference for each enquiry, from the time it arrived (AE-7K2M9). It makes every subject
+ * different, so Gmail does not stack separate enquiries into one conversation.
+ */
+export const leadRef = (lead: Lead) =>
+  "AE-" +
+  new Date(lead.receivedAt).getTime().toString(36).slice(-5).toUpperCase();
+
 /** Turns a lead into an email subject, plain text and HTML, with the listing and advisor filled in. */
 /**
  * What the webhook (Autoappy) receives: the enquiry plus the home it is about, so the flow can say
@@ -111,6 +119,7 @@ export function describeLead(lead: Lead) {
         ][])
       : []),
     ["Message", lead.message || "-"],
+    ["Reference", leadRef(lead)],
     [
       "Received",
       new Date(lead.receivedAt).toLocaleString("en-IN", {
@@ -118,11 +127,13 @@ export function describeLead(lead: Lead) {
       }) + " IST",
     ],
   ];
-  const subject = `${label}: ${lead.name} – ${about}`.slice(0, 180);
+  const subject = `${label} ${leadRef(lead)}: ${lead.name} – ${about}`.slice(
+    0,
+    180,
+  );
   const text = rows.map(([k, v]) => `${k}: ${v}`).join("\n");
   const html = renderEmail({
     brand: site.name,
-    preview: `${lead.name} · ${lead.phone} · ${about}`,
     eyebrow: label,
     heading: `${lead.name} wants to hear from you`,
     home: p ? homeCardFor(p) : undefined,
@@ -294,8 +305,8 @@ export function describeConfirmation(lead: Lead) {
   ];
   const outro = "If you did not send this enquiry, you can ignore this email.";
   const subject = p
-    ? `We received your enquiry: ${p.title}`
-    : "We received your enquiry";
+    ? `Your enquiry ${leadRef(lead)}: ${p.title}`
+    : `Your enquiry ${leadRef(lead)} with ${site.name}`;
   const text = [
     `Hello ${first},`,
     intro,
@@ -319,7 +330,6 @@ export function describeConfirmation(lead: Lead) {
         ];
   const html = renderEmail({
     brand: site.name,
-    preview: intro,
     eyebrow: "Enquiry received",
     heading: first === "there" ? "Thank you" : `Thank you, ${first}`,
     intro:
@@ -327,7 +337,10 @@ export function describeConfirmation(lead: Lead) {
         ? "A local expert will call you within 24 hours."
         : "An advisor will call you back within one working hour.",
     home: p ? homeCardFor(p) : undefined,
-    rows: visit ? [["You asked for", visit]] : [],
+    rows: [
+      ["Your reference", leadRef(lead)],
+      ...(visit ? ([["You asked for", visit]] as [string, string][]) : []),
+    ],
     person: advisor
       ? {
           label: "Your advisor",
@@ -404,7 +417,6 @@ export async function sendCode(email: string, code: string) {
     text: `Your code is ${code}\n\n${intro}\n\nIf you did not ask for this code, you can ignore this email.`,
     html: renderEmail({
       brand: site.name,
-      preview: `Your code is ${code}`,
       eyebrow: "Confirm your email",
       heading: "Your verification code",
       intro,

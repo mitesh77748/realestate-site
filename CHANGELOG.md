@@ -3,7 +3,13 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
-## [0.15.0] – 2026-12-12 · Email code check and real mobile numbers
+## [0.16.0] – 2026-12-12 · One email per enquiry in the inbox
+
+### Changed
+- Every enquiry gets a reference (AE-7K2M9) in its subject and body, so Gmail no longer stacks different enquiries into one conversation, and the visitor and team can quote it.
+- Removed hidden preview text from the emails, which spam filters can count against a message.
+
+ – 2026-12-12 · Email code check and real mobile numbers
 
 ### Added
 - Before an enquiry is sent, the visitor gets a 6-digit code by email and types it into the form. A wrong or someone else's address cannot submit. Codes last 10 minutes, allow 5 tries, and at most 5 codes per address and 300 in total go out per day.
