@@ -262,7 +262,7 @@ export function AccountDashboard() {
                 defaultChecked={user.alerts}
                 className="accent-gold"
               />{" "}
-              Email me when new homes match my saved searches
+              Email me about new homes for my searches and reminders about my saved homes
             </label>
             <button className="btn btn-primary">Save profile</button>
             <Note n={profileNote} />

@@ -4,6 +4,7 @@ import { JOBS, runJob, type Job } from "@/lib/jobs";
 /**
  * Scheduler entry point: GET /api/cron?job=alerts with "Authorization: Bearer CRON_SECRET".
  * Without a job name it runs all jobs. Switched off until CRON_SECRET is set.
+ * Run "saved" (saved-home reminders) every hour and the rest once a day.
  */
 export async function GET(request: Request) {
   const secret = process.env.CRON_SECRET;

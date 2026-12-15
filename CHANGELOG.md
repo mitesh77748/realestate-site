@@ -3,6 +3,14 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.27.0] – 2026-12-15 · Saved-home reminders
+
+- Like a shop's "you left something in your basket" email: members who save a home but don't enquire get a friendly reminder, sent through the Autoappy workflow (its own Gmail step, kind "saved").
+- Timing, based on cart-reminder practice stretched for a bigger decision: 3 hours after saving ("Still thinking about it?"), 2 days ("Homes like this get booked fast", with up to 3 similar homes) and 5 days (last check-in with the advisor's number). Then it stops.
+- A price drop or a home being taken is emailed straight away, with similar homes when it's gone.
+- Emails go out only 10:00–19:30 India time, at most one a day per person (several saved homes share one email), and stop as soon as they enquire about the home, remove it from Saved, or turn emails off on their account page.
+- New job "Saved-home reminders" in the team dashboard. The scheduler should call `/api/cron?job=saved` every hour.
+
 ## [0.26.1] – 2026-12-15 · Enquiry code fix
 
 - In the enquiry forms, pressing Enter in the 6-digit code box now verifies the code and sends the enquiry. Before, Enter quietly sent a new code, so the code the visitor had just typed stopped working and they saw "That code is not right".

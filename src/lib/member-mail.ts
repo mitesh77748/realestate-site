@@ -5,7 +5,8 @@ import { site } from "@/lib/site";
 /*
  * Emails to members (offer answers, application updates, new-home alerts). Sent through the same
  * Autoappy workflow as enquiries, as kind "notice": one Gmail step sends whatever subject and HTML
- * it is given to {{workflow.email}}.
+ * it is given to {{workflow.email}}. Saved-home reminders go as kind "saved", which has its own
+ * Gmail step in the workflow so it can be changed or paused on its own.
  */
 
 const sentToday = new Map<string, { day: string; n: number }>();
@@ -21,6 +22,7 @@ export async function emailMember(
     home?: EmailContent["home"];
     button?: { label: string; path: string };
   },
+  kind: "notice" | "saved" = "notice",
 ) {
   if (!autoappyReady()) return "off" as const;
   const day = new Date().toISOString().slice(0, 10);
@@ -30,7 +32,7 @@ export async function emailMember(
   sentToday.set(to.email, { day, n: n + 1 });
   const first = to.name.split(" ")[0] || "there";
   await postToAutoappy({
-    kind: "notice",
+    kind,
     email: to.email,
     noticeSubject: m.subject,
     noticeHtml: renderEmail({
@@ -49,7 +51,7 @@ export async function emailMember(
             },
           ]
         : [],
-      footer: `${site.name}. You get this because you have an account with us. Turn off new-home emails any time on your account page (${new URL("/account", site.url)}).`,
+      footer: `${site.name}. You get this because you have an account with us. Turn off new-home and saved-home emails any time on your account page (${new URL("/account", site.url)}).`,
     }),
   });
   return "sent" as const;

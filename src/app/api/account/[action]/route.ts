@@ -1,3 +1,4 @@
+import { noteSaved } from "@/lib/saved-reminders";
 import { NextResponse } from "next/server";
 import { checkCode } from "@/lib/otp";
 import { checkEmail, checkPhone, formatPhone } from "@/lib/verify";
@@ -396,6 +397,9 @@ export async function POST(
             ].slice(0, 10);
         return x;
       });
+      await noteSaved(u.id, u.saved).catch((e) =>
+        console.error("[saved] could not note saved homes:", e),
+      );
       return ok({ user: publicUser(u) });
     }
 

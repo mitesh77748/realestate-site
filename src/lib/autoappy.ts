@@ -4,6 +4,8 @@
  *   lead  – email to the team, confirmation email and WhatsApp template to the visitor
  *   code  – the 6-digit email code
  *   stop  – one WhatsApp text after someone replied STOP or START
+ *   notice – an email to a member (offer answers, new-home alerts…)
+ *   saved – a saved-home reminder email to a member
  */
 
 export const autoappyReady = () => Boolean(process.env.LEAD_WEBHOOK_URL);

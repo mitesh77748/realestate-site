@@ -3,6 +3,7 @@ import path from "node:path";
 import { alertSweep } from "@/lib/alerts";
 import { docs, DOCS_DIR } from "@/lib/deals";
 import { log, notify } from "@/lib/events";
+import { savedReminderSweep } from "@/lib/saved-reminders";
 import { allListings, changeListings, UPLOADS } from "@/lib/listings";
 import { DATA_DIR, jsonList } from "@/lib/store";
 import { allUsers, change } from "@/lib/users";
@@ -17,6 +18,11 @@ export const JOBS = {
     name: "New-home alerts",
     about:
       "Emails members about live homes matching their searches from the last 30 days.",
+  },
+  saved: {
+    name: "Saved-home reminders",
+    about:
+      "Reminds members about homes they saved but haven't enquired about (after 3 hours, 2 days and 5 days), and tells them about price drops. Sends 10:00–19:30 India time only; run it every hour.",
   },
   expire: {
     name: "Expire old listings",
@@ -46,6 +52,10 @@ export async function runJob(job: Job, by: string) {
   if (job === "alerts") {
     const n = await alertSweep();
     result = `${n} member${n === 1 ? "" : "s"} told about new homes`;
+  }
+  if (job === "saved") {
+    const n = await savedReminderSweep();
+    result = `${n} member${n === 1 ? "" : "s"} reminded about saved homes`;
   }
   if (job === "expire") {
     const cut = Date.now() - 90 * 86_400_000;
