@@ -3,6 +3,14 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.31.0] – 2026-12-15 · 360° view inside every room, Street View style
+
+- New **360° view** button in every home's 3D tour. You stand inside each room and drag to look all around, the way Google Street View works. Scroll or pinch to zoom, and click the arrows on the doors to walk into the next room. The room strip jumps anywhere, and auto-rotate and full screen work too.
+- Each home's panoramas come from its own layout, furnishing (or the level being previewed), flooring, ACs and window view (sea, lake, hills, golf or city from its real floor). Every property is different.
+- Photo-quality rendering: daylight and sky, supersampled edges, soft contact shadows and a warm ceiling light in every room. Each view first faces the room's furniture, or its far wall when it is empty.
+- It opens in a few seconds on the living room while the other rooms are prepared in order, nearest doors first. Two-floor homes link the halls of each floor by the stairs.
+- Replaces the "Room photos" gallery and its AI photo step from 0.30.0, which is removed (no API key or per-photo cost needed).
+
 ## [0.30.0] – 2026-12-15 · Room photos, made photo-real by AI
 
 - New **Room photos** button in every home's 3D tour. It takes a picture of each room the way an estate photographer would: from a corner, at chest height, with a wide lens and straight walls. It uses the home's own layout, furnishing (or the level being previewed), flooring and window view.

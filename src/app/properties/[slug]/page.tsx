@@ -333,7 +333,6 @@ export default async function PropertyPage({
             matterportId={p.matterportId}
             pano={pano}
             style={style}
-            photoOf={{ kind: "property", id: p.slug }}
           />
         </section>
       )}

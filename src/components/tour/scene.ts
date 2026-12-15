@@ -37,6 +37,8 @@ export type TourRoom = {
   type: RoomType;
   /** Where "jump to room" puts you: just inside the main door, facing in. [x, z, yaw] */
   entry?: [number, number, number];
+  /** Doorways (and open-plan gaps) to other rooms on the same floor: where they are and where they lead. */
+  links: { x: number; z: number; to: string }[];
 };
 
 /** Camera yaw that looks along (dx, dz). Yaw 0 looks toward -z. */
@@ -223,6 +225,36 @@ function furnishClear(room: Room, ranked: Side[], doors: RoomDoor[], y0: number,
   return best!;
 }
 
+/** Where you can walk from a room: through each door, and across open-plan edges. */
+function roomLinks(plan: FloorPlan, room: Room, doors: RoomDoor[]) {
+  const level = roomLevel(room);
+  const out: TourRoom["links"] = [];
+  const add = (x: number, z: number, to: string) => {
+    if (to !== room.id && !out.some((l) => l.to === to)) out.push({ x, z, to });
+  };
+  for (const d of doors) {
+    const px = d.x - d.inX * 0.3;
+    const pz = d.z - d.inZ * 0.3;
+    const other = plan.rooms.find(
+      (o) => o.id !== room.id && roomLevel(o) === level && px > o.x && px < o.x + o.w && pz > o.z && pz < o.z + o.d,
+    );
+    if (other) add(d.x, d.z, other.id);
+  }
+  for (const [a, b] of plan.open ?? []) {
+    const id = a === room.id ? b : b === room.id ? a : null;
+    const o = id && plan.rooms.find((r) => r.id === id);
+    if (!o) continue;
+    const near = (p: number, q: number) => Math.abs(p - q) < 0.02;
+    const midZ = (Math.max(room.z, o.z) + Math.min(room.z + room.d, o.z + o.d)) / 2;
+    const midX = (Math.max(room.x, o.x) + Math.min(room.x + room.w, o.x + o.w)) / 2;
+    if (near(room.x + room.w, o.x)) add(o.x, midZ, o.id);
+    else if (near(o.x + o.w, room.x)) add(room.x, midZ, o.id);
+    else if (near(room.z + room.d, o.z)) add(midX, o.z, o.id);
+    else if (near(o.z + o.d, room.z)) add(midX, room.z, o.id);
+  }
+  return out;
+}
+
 function railings(room: Room, plan: FloorPlan, y0: number, group: THREE.Group, m: Materials, walls: Segment[]) {
   const level = roomLevel(room);
   const indoor = plan.rooms.filter((r) => roomLevel(r) === level && !isOutdoor(r));
@@ -327,6 +359,7 @@ export function buildPlanScene(plan: FloorPlan, m: Materials, style?: TourStyle)
         d: room.d,
         type: room.type,
         entry: main ? entryFor(main, Math.min(0.8, Math.min(room.w, room.d) / 2 - 0.1)) : undefined,
+        links: roomLinks(plan, room, doors),
       });
     }
 

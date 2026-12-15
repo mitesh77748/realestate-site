@@ -24,12 +24,11 @@ import {
   Minimize2,
   RotateCcw,
   RotateCw,
-  Camera,
-  ChevronLeft,
-  ChevronRight,
-  Download,
+  Rotate3d,
   X,
 } from "lucide-react";
+import type { PanoTour } from "@/lib/panoramas";
+import PanoViewer from "./PanoViewer";
 import { LEVEL_HEIGHT, WALL_THICKNESS, isOutdoor, roomLevel } from "@/lib/plan-geometry";
 import type { FloorPlan, LandPlot } from "@/lib/types";
 import { furnishLabels, type FurnishLevel, type TourStyle } from "@/lib/tour-style";
@@ -48,18 +47,9 @@ type Api = {
   press: (axis: "f" | "s" | "t", value: number) => void;
   reset: () => void;
   setFurnishing: (f: FurnishLevel) => void;
-  /** Renders a photo-style picture of every room, one at a time. */
-  photos: (onPhoto: (p: RoomPhoto, done: number, total: number) => void) => Promise<void>;
-};
-
-type RoomPhoto = {
-  id: string;
-  name: string;
-  /** The 3D render. */
-  url: string;
-  /** The photo-real version from the AI image model, once made. */
-  real?: string;
-  ai?: "making" | "done" | "off" | "failed" | "limit";
+  /** Renders a 360° panorama of every room (Street View style), one at a time. */
+  /** The tour object is filled in place, room by room, so it can be shown from the first room. */
+  panoramas: (onProgress: (done: number, total: number, tour: PanoTour) => void) => Promise<PanoTour>;
 };
 
 const EYE = 1.6;
@@ -185,10 +175,7 @@ export default function HomeTour3D({
   land,
   title,
   style,
-  photoOf,
 }: {
-  /** Which listing this is, so its room photos can be made photo-real on the server. */
-  photoOf?: { kind: "property" | "owner"; id: string };
   plan?: FloorPlan;
   land?: LandPlot;
   title: string;
@@ -206,11 +193,9 @@ export default function HomeTour3D({
   const [fullscreen, setFullscreen] = useState(false);
   const [roomsOpen, setRoomsOpen] = useState<boolean | null>(null);
   const [furnish, setFurnish] = useState<FurnishLevel | undefined>(style?.furnishing);
-  // Room photos: made once per furnishing level, kept while the page is open.
-  const [shots, setShots] = useState<{ key: string; list: RoomPhoto[]; total: number; busy: boolean } | null>(null);
-  const [gallery, setGallery] = useState(false);
-  const [viewing, setViewing] = useState<number | null>(null);
-  const [showRender, setShowRender] = useState(false);
+  // 360° views: made once per furnishing level, kept while the page is open.
+  const [street, setStreet] = useState<{ key: string; tour?: PanoTour; done: number; total: number } | null>(null);
+  const [streetOpen, setStreetOpen] = useState(false);
 
   const levelNames = useMemo(() => plan?.levels ?? ["Plot"], [plan]);
   const rooms = useMemo(
@@ -432,95 +417,180 @@ export default function HomeTour3D({
       applyVisibility();
     };
 
-    // ---------- Room photos ----------
-    // A still from a corner of each room, the way an estate photographer shoots it: camera at
-    // chest height, level (so walls stay upright), wide lens, ceiling lights on, supersampled
-    // and with ambient occlusion. Rendered at 1500 × 1000 and handed back as a JPEG.
+    // ---------- 360° views (Street View style) ----------
+    // From a free spot near the middle of each room, at eye level, the scene is rendered in six
+    // 90° directions (supersampled, with ambient occlusion and the room light on) and stitched
+    // into one equirectangular panorama. Door markers lead to the rooms next door.
     let capturing = false;
-    const PHOTO_W = 1500;
-    const PHOTO_H = 1000;
-    const photoView = (r: TourScene["rooms"][number], cam: THREE.PerspectiveCamera) => {
-      const { walls, boxes } = tour.colliders[r.level] ?? { walls: [], boxes: [] };
-      const y = levelY(r.level);
-      const inRoom = boxes.filter(
-        (b) => b.maxX > r.cx - r.w / 2 && b.minX < r.cx + r.w / 2 && b.maxZ > r.cz - r.d / 2 && b.minZ < r.cz + r.d / 2,
-      );
-      const inset = Math.min(0.45, r.w / 4, r.d / 4);
-      let best: { x: number; z: number; sx: number; sz: number; score: number } | null = null;
-      for (const sx of [-1, 1])
-        for (const sz of [-1, 1]) {
-          const x = r.cx + sx * (r.w / 2 - inset);
-          const z = r.cz + sz * (r.d / 2 - inset);
-          const [px, pz, ok] = resolve(x, z, walls, boxes);
-          if (!ok || Math.hypot(px - x, pz - z) > 0.45) continue;
-          // look at the most furniture from the furthest away
-          const score = inRoom.reduce((sum, b) => {
-            const bx = (b.minX + b.maxX) / 2;
-            const bz = (b.minZ + b.maxZ) / 2;
-            return sum + (b.maxX - b.minX) * (b.maxZ - b.minZ) * Math.hypot(bx - px, bz - pz);
-          }, 0.01);
-          if (!best || score > best.score) best = { x: px, z: pz, sx, sz, score };
+    const FACE = 1024;
+    const PANO_W = 3072;
+    const PANO_H = 1536;
+    const faces = [
+      { f: new THREE.Vector3(1, 0, 0), u: new THREE.Vector3(0, 1, 0) },
+      { f: new THREE.Vector3(-1, 0, 0), u: new THREE.Vector3(0, 1, 0) },
+      { f: new THREE.Vector3(0, 0, 1), u: new THREE.Vector3(0, 1, 0) },
+      { f: new THREE.Vector3(0, 0, -1), u: new THREE.Vector3(0, 1, 0) },
+      { f: new THREE.Vector3(0, 1, 0), u: new THREE.Vector3(0, 0, 1) },
+      { f: new THREE.Vector3(0, -1, 0), u: new THREE.Vector3(0, 0, -1) },
+    ].map((x) => ({ ...x, r: new THREE.Vector3().crossVectors(x.f, x.u) }));
+    /** Direction on the panorama → (u, v), the way PanoViewer maps its sphere. */
+    const uvOf = (dx: number, dy: number, dz: number) => {
+      const len = Math.hypot(dx, dy, dz) || 1;
+      let u = Math.atan2(dz, dx) / (Math.PI * 2);
+      if (u < 0) u += 1;
+      return { u, v: Math.acos(dy / len) / Math.PI };
+    };
+    const stitch = (pix: Uint8ClampedArray[], out: ImageData) => {
+      const o = out.data;
+      for (let y = 0; y < PANO_H; y++) {
+        const th = ((y + 0.5) / PANO_H) * Math.PI;
+        const st = Math.sin(th);
+        const dy = Math.cos(th);
+        for (let x = 0; x < PANO_W; x++) {
+          const ph = ((x + 0.5) / PANO_W) * Math.PI * 2;
+          const dx = Math.cos(ph) * st;
+          const dz = Math.sin(ph) * st;
+          const ax = Math.abs(dx);
+          const ay = Math.abs(dy);
+          const az = Math.abs(dz);
+          const i = ax >= ay && ax >= az ? (dx > 0 ? 0 : 1) : az >= ay ? (dz > 0 ? 2 : 3) : dy > 0 ? 4 : 5;
+          const F = faces[i];
+          const depth = dx * F.f.x + dy * F.f.y + dz * F.f.z;
+          const px = (dx * F.r.x + dy * F.r.y + dz * F.r.z) / depth;
+          const py = (dx * F.u.x + dy * F.u.y + dz * F.u.z) / depth;
+          const cx = Math.min(FACE - 1, Math.max(0, Math.floor(((px + 1) / 2) * FACE)));
+          const cy = Math.min(FACE - 1, Math.max(0, Math.floor(((1 - py) / 2) * FACE)));
+          const si = (cy * FACE + cx) * 4;
+          const di = (y * PANO_W + x) * 4;
+          const p = pix[i];
+          o[di] = p[si];
+          o[di + 1] = p[si + 1];
+          o[di + 2] = p[si + 2];
+          o[di + 3] = 255;
         }
-      const small = Math.min(r.w, r.d) < 2.2;
-      cam.fov = small ? 72 : 62;
-      cam.aspect = PHOTO_W / PHOTO_H;
-      cam.near = 0.05;
-      cam.far = 2000;
-      cam.updateProjectionMatrix();
-      const h = y + (small ? 1.45 : 1.3);
-      if (best) {
-        cam.position.set(best.x, h, best.z);
-        // aim past the middle toward the opposite corner, level
-        const tx = r.cx - best.sx * r.w * 0.2;
-        const tz = r.cz - best.sz * r.d * 0.2;
-        cam.lookAt(tx, h, tz);
-      } else {
-        const along = r.w >= r.d;
-        cam.position.set(along ? r.cx - r.w / 2 + 0.3 : r.cx, h, along ? r.cz : r.cz + r.d / 2 - 0.3);
-        cam.lookAt(r.cx, h, r.cz);
       }
     };
-    const photos: Api["photos"] = async (onPhoto) => {
-      const list = tour.rooms.filter((r) => r.w * r.d >= 2.5);
-      const cam = new THREE.PerspectiveCamera();
+    const toUrl = (c: HTMLCanvasElement, q: number) =>
+      new Promise<string>((res) => c.toBlob((b) => res(b ? URL.createObjectURL(b) : c.toDataURL("image/jpeg", q)), "image/jpeg", q));
+
+    const panoramas: Api["panoramas"] = async (onProgress) => {
+      // living room first, then outward room by room (so the doors you see first lead somewhere)
+      const big = tour.rooms.filter((r) => r.w * r.d >= 1.5);
+      const first = big.find((r) => r.type === "living") ?? big.find((r) => r.type === "hall") ?? big[0];
+      const list: typeof big = [];
+      const queue = first ? [first] : [];
+      while (queue.length) {
+        const r = queue.shift()!;
+        if (list.includes(r)) continue;
+        list.push(r);
+        for (const l of r.links) {
+          const next = big.find((x) => x.id === l.to);
+          if (next && !list.includes(next)) queue.push(next);
+        }
+        if (!queue.length) {
+          const left = big.find((x) => !list.includes(x));
+          if (left) queue.push(left);
+        }
+      }
+      const cam = new THREE.PerspectiveCamera(90, 1, 0.05, 2000);
       const pc = new EffectComposer(renderer);
       const ssaa = new SSAARenderPass(scene, cam);
-      ssaa.sampleLevel = 3; // 8 jittered samples: clean edges, no shimmer
+      ssaa.sampleLevel = 1;
       pc.addPass(ssaa);
-      const gtao = new GTAOPass(scene, cam, PHOTO_W, PHOTO_H);
-      gtao.updateGtaoMaterial({ radius: 0.7, distanceExponent: 1.5, thickness: 1, scale: 1.25 });
+      const gtao = new GTAOPass(scene, cam, FACE, FACE);
+      gtao.updateGtaoMaterial({ radius: 0.7, distanceExponent: 1.5, thickness: 1, scale: 1.2 });
       pc.addPass(gtao);
       pc.addPass(new OutputPass());
       const fill = new THREE.PointLight("#fff4e2", 7, 0, 2);
       scene.add(fill);
-      const out = document.createElement("canvas");
-      out.width = PHOTO_W;
-      out.height = PHOTO_H;
-      const ctx = out.getContext("2d")!;
+      const faceCanvas = document.createElement("canvas");
+      faceCanvas.width = faceCanvas.height = FACE;
+      const fctx = faceCanvas.getContext("2d", { willReadFrequently: true })!;
+      const panoCanvas = document.createElement("canvas");
+      panoCanvas.width = PANO_W;
+      panoCanvas.height = PANO_H;
+      const pctx = panoCanvas.getContext("2d")!;
+      const out = pctx.createImageData(PANO_W, PANO_H);
+      const prevCanvas = document.createElement("canvas");
+      prevCanvas.width = 480;
+      prevCanvas.height = 240;
+      const prevCtx = prevCanvas.getContext("2d")!;
       const saved = { ratio: renderer.getPixelRatio(), exposure: renderer.toneMappingExposure };
+      const result: PanoTour = { rooms: [], sample: false };
+      // every door marker, shown once the room it leads to is ready
+      const allLinks = new Map<string, PanoTour["rooms"][number]["hotspots"]>();
+      const relink = () => {
+        const ready = new Set(result.rooms.map((x) => x.id));
+        for (const p of result.rooms) p.hotspots = (allLinks.get(p.id) ?? []).filter((h) => ready.has(h.to));
+      };
       capturing = true;
       try {
         renderer.setPixelRatio(1);
-        renderer.setSize(PHOTO_W, PHOTO_H, false);
-        pc.setSize(PHOTO_W, PHOTO_H);
+        renderer.setSize(FACE, FACE, false);
+        pc.setSize(FACE, FACE);
         renderer.toneMappingExposure = 1.05;
         hemi.intensity = 1.0;
         sun.intensity = 2.3;
         scene.environmentIntensity = 0.9;
         if (tour.outside) tour.outside.visible = true;
-        for (let i = 0; i < list.length; i++) {
-          const r = list[i];
+        tour.labels.forEach((l) => (l.obj.visible = false));
+        for (let n = 0; n < list.length; n++) {
+          const r = list[n];
           tour.levelGroups.forEach((g, l) => (g.visible = l === r.level));
           tour.ceilingGroups.forEach((g, l) => (g.visible = l === r.level));
-          tour.labels.forEach((l) => (l.obj.visible = false));
-          photoView(r, cam);
-          // ceiling light in the middle of the room (outdoors: none)
-          fill.visible = !rooms.find((x) => x.id === r.id)?.outdoor;
+          const { walls, boxes } = tour.colliders[r.level] ?? { walls: [], boxes: [] };
+          const area = { minX: r.cx - r.w / 2, maxX: r.cx + r.w / 2, minZ: r.cz - r.d / 2, maxZ: r.cz + r.d / 2 };
+          const [px, pz] = findFree(r.cx, r.cz, walls, boxes, area);
+          const eye = levelY(r.level) + 1.5;
+          const outdoor = rooms.find((x) => x.id === r.id)?.outdoor;
+          fill.visible = !outdoor;
           fill.position.set(r.cx, levelY(r.level) + 2.55, r.cz);
-          pc.render();
-          ctx.drawImage(renderer.domElement, 0, 0, PHOTO_W, PHOTO_H);
-          onPhoto({ id: r.id, name: r.name, url: out.toDataURL("image/jpeg", 0.9) }, i + 1, list.length);
-          await new Promise((res) => setTimeout(res, 0)); // let the page update between photos
+          const pix: Uint8ClampedArray[] = [];
+          for (const F of faces) {
+            cam.position.set(px, eye, pz);
+            cam.up.copy(F.u);
+            cam.lookAt(px + F.f.x, eye + F.f.y, pz + F.f.z);
+            pc.render();
+            fctx.drawImage(renderer.domElement, 0, 0, FACE, FACE);
+            pix.push(fctx.getImageData(0, 0, FACE, FACE).data);
+          }
+          stitch(pix, out);
+          pctx.putImageData(out, 0, 0);
+          prevCtx.drawImage(panoCanvas, 0, 0, 480, 240);
+          // start facing the furniture (the room's main view); in an empty room, the far wall
+          let fx = 0;
+          let fz = 0;
+          for (const b of boxes) {
+            if (b.maxX < area.minX || b.minX > area.maxX || b.maxZ < area.minZ || b.minZ > area.maxZ) continue;
+            const a = (b.maxX - b.minX) * (b.maxZ - b.minZ);
+            fx += ((b.minX + b.maxX) / 2 - px) * a;
+            fz += ((b.minZ + b.maxZ) / 2 - pz) * a;
+          }
+          if (Math.hypot(fx, fz) < 0.05) {
+            const far = [
+              [area.maxX - px, 1, 0],
+              [px - area.minX, -1, 0],
+              [area.maxZ - pz, 0, 1],
+              [pz - area.minZ, 0, -1],
+            ].sort((a, b) => b[0] - a[0])[0];
+            [fx, fz] = [far[1], far[2]];
+          }
+          const start = uvOf(fx, 0, fz).u;
+          allLinks.set(
+            r.id,
+            r.links.map((l) => ({ to: l.to, ...uvOf(l.x - px, levelY(r.level) + 1.0 - eye, l.z - pz) })),
+          );
+          result.rooms.push({
+            id: r.id,
+            name: r.name,
+            src: await toUrl(panoCanvas, 0.9),
+            preview: await toUrl(prevCanvas, 0.8),
+            start,
+            hotspots: [],
+          });
+          relink();
+          onProgress(n + 1, list.length, result);
+          await new Promise((res) => setTimeout(res, 0));
         }
       } finally {
         scene.remove(fill);
@@ -535,9 +605,19 @@ export default function HomeTour3D({
         capturing = false;
         applyVisibility();
       }
+      // Stairs: the hall of each floor leads to the hall of the floor above or below.
+      const halls = result.rooms
+        .map((p) => ({ p, r: tour.rooms.find((x) => x.id === p.id)! }))
+        .filter(({ r }) => r.type === "hall");
+      for (const a of halls)
+        for (const b of halls)
+          if (Math.abs(a.r.level - b.r.level) === 1)
+            allLinks.get(a.p.id)?.push({ to: b.p.id, u: (a.p.start + 0.5) % 1, v: b.r.level > a.r.level ? 0.3 : 0.7 });
+      relink();
+      return result;
     };
 
-    const reset = () => {
+        const reset = () => {
       level = 0;
       place(tour.start[0], tour.start[1]);
       walk.yaw = tour.start[2];
@@ -554,7 +634,7 @@ export default function HomeTour3D({
         pad[axis] = value;
       },
       reset,
-      photos,
+      panoramas,
       setFurnishing: (f) => {
         tour.refurnish?.(f);
         if (mode === "walk") place(walk.x, walk.z); // step out of any new furniture
@@ -739,61 +819,22 @@ export default function HomeTour3D({
   }, [fullscreen]);
 
   const api = () => apiRef.current;
-  const shotKey = furnish ?? "as-built";
-  const openPhotos = async () => {
-    setGallery(true);
-    setViewing(null);
-    if (shots && shots.key === shotKey) return;
-    const key = shotKey;
-    const list: RoomPhoto[] = [];
-    setShots({ key, list: [], total: 0, busy: true });
-    await api()?.photos((p, done, total) => {
-      list.push({ ...p, ai: photoOf && furnish ? "making" : undefined });
-      setShots({ key, list: [...list], total, busy: done < total });
-    });
-    setShots((s) => (s ? { ...s, busy: false } : s));
-    if (!photoOf || !furnish) return;
-    // Photo-real versions: two at a time; rooms made before come back at once from the cache.
-    const update = (id: string, patch: Partial<RoomPhoto>) =>
-      setShots((s) => (s && s.key === key ? { ...s, list: s.list.map((x) => (x.id === id ? { ...x, ...patch } : x)) } : s));
-    let next = 0;
-    let off = false;
-    const worker = async () => {
-      while (next < list.length) {
-        const p = list[next++];
-        if (off) {
-          update(p.id, { ai: "off" });
-          continue;
-        }
-        const form = new FormData();
-        form.append("kind", photoOf.kind);
-        form.append("id", photoOf.id);
-        form.append("room", p.id);
-        form.append("furnish", furnish);
-        form.append("render", await (await fetch(p.url)).blob(), "render.jpg");
-        const res = await fetch("/api/room-photos", { method: "POST", body: form }).catch(() => null);
-        const body = (await res?.json().catch(() => null)) as { url?: string; error?: string } | null;
-        if (body?.url) update(p.id, { real: body.url, ai: "done" });
-        else if (body?.error === "not-configured") {
-          off = true;
-          update(p.id, { ai: "off" });
-        } else update(p.id, { ai: body?.error === "limit" ? "limit" : "failed" });
-      }
-    };
-    await Promise.all([worker(), worker()]);
+  const streetKey = furnish ?? "as-built";
+  const openStreet = async () => {
+    setStreetOpen(true);
+    if (street && street.key === streetKey && (street.tour || street.total)) return;
+    const key = streetKey;
+    setStreet({ key, done: 0, total: 0 });
+    // The living room (or the entrance) first, so the view opens where a visit would start.
+    const tourData = await api()?.panoramas((done, total, t) => setStreet({ key, tour: t, done, total }));
+    if (tourData) setStreet({ key, tour: tourData, done: tourData.rooms.length, total: tourData.rooms.length });
   };
+  // Free the old panoramas when new ones replace them or the tour closes.
   useEffect(() => {
-    if (viewing === null) return;
-    const onKey = (e: KeyboardEvent) => {
-      const n = shots?.list.length ?? 0;
-      if (e.key === "ArrowRight") setViewing((v) => (v === null ? v : (v + 1) % n));
-      if (e.key === "ArrowLeft") setViewing((v) => (v === null ? v : (v - 1 + n) % n));
-      if (e.key === "Escape") setViewing(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [viewing, shots]);
-  const levelRooms = rooms.filter((r) => r.level === level);
+    const t = street?.tour;
+    return () => t?.rooms.forEach((r) => [r.src, r.preview].forEach((u) => u.startsWith("blob:") && URL.revokeObjectURL(u)));
+  }, [street?.tour]);
+    const levelRooms = rooms.filter((r) => r.level === level);
   const modeButtons: { id: Mode; label: string; icon: React.ElementType }[] = [
     { id: "dollhouse", label: "Dollhouse", icon: Box },
     { id: "walk", label: "Walk-through", icon: Footprints },
@@ -875,17 +916,6 @@ export default function HomeTour3D({
                 </button>
               ))}
             </div>
-          )}
-          {plan && ready && (
-            <button
-              type="button"
-              onClick={openPhotos}
-              disabled={shots?.busy}
-              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-gold px-3 text-xs font-semibold text-white shadow-card disabled:opacity-70"
-            >
-              <Camera className="size-4" />
-              <span className="hidden sm:inline">Room photos</span>
-            </button>
           )}
           {rooms.length > 0 && (
             <button
@@ -987,129 +1017,50 @@ export default function HomeTour3D({
               {b.label}
             </button>
           ))}
+          {plan && ready && (
+            <button
+              type="button"
+              onClick={openStreet}
+              className="inline-flex items-center gap-1.5 rounded-full bg-gold px-3 py-2 text-xs font-semibold text-white sm:px-4 sm:text-sm"
+            >
+              <Rotate3d className="size-4" />
+              360° view
+            </button>
+          )}
         </div>
       </div>
 
-      {/* Room photos */}
-      {gallery && shots && (
-        <div className="absolute inset-0 z-20 flex flex-col bg-ink text-white">
-          <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-2">
-            <div>
-              <p className="text-sm font-semibold">Room photos · {title}</p>
-              <p className="text-[11px] text-white/60">
-                Rendered from this home&apos;s own layout
-                {furnish ? ` · ${furnishLabels[furnish].toLowerCase()}` : ""}
-                {furnish && style && furnish !== style.furnishing ? ` (preview; offered ${furnishLabels[style.furnishing].toLowerCase()})` : ""}
-                {" "}· {shots.list.some((p) => p.real) ? "AI visualisations of the listed rooms, not photographs of the actual home" : "computer-generated, not a photograph"}
-              </p>
-              {shots.list.some((p) => p.ai === "off") && (
-                <p className="text-[11px] text-gold">Photo-real versions are not switched on for this site yet; showing the 3D renders.</p>
+      {/* 360° view, Street View style */}
+      {streetOpen && street && (
+        <div className="absolute inset-0 z-20 bg-ink">
+          {street.tour && street.tour.rooms.length > 0 && street.key === streetKey ? (
+            <>
+              <PanoViewer key={street.key} tour={street.tour} title={title} />
+              {street.done < street.total && (
+                <span className="absolute top-12 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-ink/80 px-3 py-1 text-[11px] font-semibold text-white">
+                  <span className="size-3 animate-spin rounded-full border-2 border-gold/30 border-t-gold" />
+                  Preparing the other rooms · {street.done} of {street.total} ready
+                </span>
               )}
-              {shots.list.some((p) => p.ai === "failed" || p.ai === "limit") && (
-                <p className="text-[11px] text-gold">Some rooms could not be made photo-real just now; showing the 3D render for those. Try again later.</p>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => (viewing === null ? setGallery(false) : setViewing(null))}
-              className="grid size-9 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20"
-              aria-label={viewing === null ? "Close room photos" : "Back to all photos"}
-            >
-              <X className="size-4" />
-            </button>
-          </div>
-          {viewing === null ? (
-            <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto px-4 pb-4 sm:grid-cols-3 lg:grid-cols-4">
-              {shots.list.map((p, i) => (
-                <button key={p.id} type="button" onClick={() => setViewing(i)} className="group text-left">
-                  <span className="relative block overflow-hidden rounded-xl bg-white/5">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.real ?? p.url} alt={`${p.name}, ${p.real ? "photo-real visualisation" : "rendered"}`} className="aspect-[3/2] w-full object-cover transition-transform duration-500 group-hover:scale-105" />
-                    {p.ai === "making" && (
-                      <span className="absolute inset-x-2 bottom-2 flex items-center gap-1.5 rounded-full bg-ink/80 px-2.5 py-1 text-[10px] font-semibold">
-                        <span className="size-3 animate-spin rounded-full border-2 border-gold/30 border-t-gold" />
-                        Making it photo-real… (about a minute)
-                      </span>
-                    )}
-                  </span>
-                  <span className="mt-1.5 flex items-center gap-1.5 text-xs font-medium">
-                    {p.name}
-                    {p.real && <span className="rounded-full bg-gold px-1.5 py-0.5 text-[9px] font-bold uppercase">AI photo</span>}
-                  </span>
-                </button>
-              ))}
-              {shots.busy &&
-                Array.from({ length: Math.max(1, shots.total - shots.list.length) }).map((_, i) => (
-                  <div key={i}>
-                    <div className="grid aspect-[3/2] place-items-center rounded-xl bg-white/5 text-[11px] text-white/60">
-                      {i === 0 ? (
-                        <span className="flex flex-col items-center gap-2">
-                          <span className="size-6 animate-spin rounded-full border-2 border-gold/30 border-t-gold" />
-                          Developing photo {shots.list.length + 1}
-                          {shots.total ? ` of ${shots.total}` : ""}…
-                        </span>
-                      ) : null}
-                    </div>
-                  </div>
-                ))}
-            </div>
+            </>
           ) : (
-            <div className="relative flex flex-1 items-center justify-center px-4 pb-4">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={showRender ? shots.list[viewing].url : (shots.list[viewing].real ?? shots.list[viewing].url)}
-                alt={`${shots.list[viewing].name}, ${shots.list[viewing].real && !showRender ? "photo-real visualisation" : "rendered"}`}
-                className="max-h-full max-w-full rounded-xl object-contain"
-              />
-              {shots.list[viewing].real && (
-                <button
-                  type="button"
-                  onClick={() => setShowRender((v) => !v)}
-                  className="absolute top-12 right-6 rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-semibold hover:bg-white/25"
-                >
-                  {showRender ? "Show AI photo" : "Compare with 3D render"}
-                </button>
-              )}
-              <span className="absolute top-2 left-6 rounded-full bg-ink/80 px-3 py-1.5 text-xs font-semibold">
-                {shots.list[viewing].name} · {viewing + 1} / {shots.list.length}
-              </span>
-              <a
-                href={showRender ? shots.list[viewing].url : (shots.list[viewing].real ?? shots.list[viewing].url)}
-                download={`${title} - ${shots.list[viewing].name}.jpg`}
-                className="absolute top-2 right-6 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-ink"
-              >
-                <Download className="size-3.5" /> Save
-              </a>
-              <button
-                type="button"
-                onClick={() => setViewing((viewing - 1 + shots.list.length) % shots.list.length)}
-                className="absolute left-6 grid size-10 place-items-center rounded-full bg-white/90 text-ink"
-                aria-label="Previous photo"
-              >
-                <ChevronLeft className="size-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewing((viewing + 1) % shots.list.length)}
-                className="absolute right-6 grid size-10 place-items-center rounded-full bg-white/90 text-ink"
-                aria-label="Next photo"
-              >
-                <ChevronRight className="size-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setGallery(false);
-                  setViewing(null);
-                  api()?.setMode("walk");
-                  api()?.goToRoom(shots.list[viewing].id);
-                }}
-                className="absolute bottom-6 rounded-full bg-gold px-4 py-2 text-xs font-semibold"
-              >
-                Walk into this room in 3D
-              </button>
+            <div className="grid h-full place-items-center text-center text-sm text-white">
+              <div className="flex flex-col items-center gap-3">
+                <span className="size-10 animate-spin rounded-full border-4 border-gold/30 border-t-gold" />
+                <p className="font-semibold">Preparing the 360° view of every room…</p>
+                <p className="text-xs text-white/60">
+                  {street.total ? `Room ${Math.min(street.done + 1, street.total)} of ${street.total}` : "Starting"} · built from this home&apos;s own layout
+                </p>
+              </div>
             </div>
           )}
+          <button
+            type="button"
+            onClick={() => setStreetOpen(false)}
+            className="absolute top-3 left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-ink shadow-card"
+          >
+            <X className="size-3.5" /> Back to 3D model
+          </button>
         </div>
       )}
     </div>

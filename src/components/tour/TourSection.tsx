@@ -39,10 +39,7 @@ export function TourSection({
   matterportId,
   pano,
   style,
-  photoOf,
 }: {
-  /** Which listing this is (for photo-real room photos). */
-  photoOf?: { kind: "property" | "owner"; id: string };
   plan?: FloorPlan;
   land?: LandPlot;
   title: string;
@@ -106,7 +103,7 @@ export function TourSection({
               allowFullScreen
             />
           ) : (
-            <HomeTour3D plan={plan} land={land} title={title} style={style} photoOf={photoOf} />
+            <HomeTour3D plan={plan} land={land} title={title} style={style} />
           )
         ) : (
           <button
