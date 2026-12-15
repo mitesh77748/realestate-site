@@ -31,7 +31,7 @@ New projects from the team dashboard, automatic new-home alerts, and the rest of
 - The demo login was removed; only real accounts.
 
 ### Notes
-- Alert emails go through Autoappy as `kind: "notice"`; the Autoappy workflow needs one more Gmail step for that kind before alert emails are sent.
+- Alert emails go through Autoappy as `kind: "notice"`, sent by a Gmail step in the website workflow that runs only for that kind (added and tested 15 Dec 2026).
 - Data is still kept in JSON files in `.data/`; use a database before going live.
 
 ## [0.24.1] – 2026-12-15 · Saved-homes counter fix
