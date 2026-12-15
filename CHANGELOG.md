@@ -3,6 +3,10 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.26.1] – 2026-12-15 · Enquiry code fix
+
+- In the enquiry forms, pressing Enter in the 6-digit code box now verifies the code and sends the enquiry. Before, Enter quietly sent a new code, so the code the visitor had just typed stopped working and they saw "That code is not right".
+
 ## [0.26.0] – 2026-12-15 · Login popup
 
 - When a visitor who isn't logged in searches, changes a filter, opens a property, project or website listing, or taps save / compare, a popup asks them to log in or create a free account (email and password, or Google).

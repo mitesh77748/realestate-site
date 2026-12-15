@@ -176,6 +176,14 @@ export function LeadForm({
             className="field text-center text-lg tracking-[0.4em]"
             aria-invalid={Boolean(err.code)}
             autoFocus
+            onKeyDown={(e) => {
+              // Enter would press the first button in the form ("send a new code") and make this
+              // code invalid, so press "Verify and send" instead.
+              if (e.key !== "Enter") return;
+              e.preventDefault();
+              const verify = e.currentTarget.form?.querySelector<HTMLButtonElement>("button[data-verify]");
+              if (verify && !verify.disabled) e.currentTarget.form?.requestSubmit(verify);
+            }}
           />
           {err.code && <p className="text-xs text-red-600">{err.code}</p>}
           <p className="text-xs text-muted">
@@ -197,6 +205,7 @@ export function LeadForm({
       )}
       <button
         type="submit"
+        data-verify
         disabled={pending}
         className="btn btn-gold w-full py-3"
       >
