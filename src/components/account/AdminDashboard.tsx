@@ -3,9 +3,15 @@
 /* eslint-disable @next/next/no-img-element -- owner photos come from our own upload route */
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { Check, Download, FileUp, X } from "lucide-react";
+import { Check, Download, FileUp, Plus, X } from "lucide-react";
 import { areas } from "@/data/areas";
 import { useAccount } from "@/lib/account-client";
+import { IncomingDeals } from "@/components/account/IncomingDeals";
+import {
+  ActivityTab,
+  ReportsTab,
+  SystemTab,
+} from "@/components/account/AdminTools";
 import { formatCompactMoney, typeLabels } from "@/lib/format";
 import { photoUrl, statusText, type OwnerListing } from "@/lib/listing-types";
 
@@ -61,7 +67,14 @@ export function AdminDashboard() {
   const [data, setData] = useState<Overview | null>(null);
   const [denied, setDenied] = useState(false);
   const [tab, setTab] = useState<
-    "queue" | "listings" | "accounts" | "enquiries"
+    | "queue"
+    | "listings"
+    | "accounts"
+    | "enquiries"
+    | "deals"
+    | "reports"
+    | "activity"
+    | "system"
   >("queue");
   const [note, setNote] = useState("");
 
@@ -158,6 +171,23 @@ export function AdminDashboard() {
 
   return (
     <div className="space-y-8">
+      <div className="card flex flex-wrap items-center justify-between gap-4 bg-ink p-6 text-white">
+        <div>
+          <p className="font-serif text-2xl">New project or listing?</p>
+          <p className="text-sm text-white/70">
+            Add it with photos, builder and RERA details. It goes live when you
+            press Publish, and members whose searches from the last 30 days
+            match get an email and a notification.
+          </p>
+        </div>
+        <Link
+          href="/account/listings?new=1"
+          className="btn bg-gold text-ink hover:bg-gold/90"
+        >
+          <Plus className="size-4" />
+          Add new project
+        </Link>
+      </div>
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {tiles.map(([k, v, sub]) => (
           <div key={k} className="card p-5">
@@ -212,6 +242,10 @@ export function AdminDashboard() {
             ["listings", "Owner listings"],
             ["accounts", "Accounts"],
             ["enquiries", "Enquiries"],
+            ["deals", "Offers & applications"],
+            ["reports", "Reports"],
+            ["activity", "Activity log"],
+            ["system", "System & jobs"],
           ] as const
         ).map(([k, label]) => (
           <button
@@ -372,6 +406,12 @@ export function AdminDashboard() {
           ))}
         </Table>
       )}
+      {tab === "deals" && (
+        <IncomingDeals empty="No offers or applications yet." />
+      )}
+      {tab === "reports" && <ReportsTab />}
+      {tab === "activity" && <ActivityTab />}
+      {tab === "system" && <SystemTab />}
       <p className="text-xs text-muted">
         Enquiries listed here are the ones sent by people with an account. Every
         enquiry still arrives in the team inbox through Autoappy.

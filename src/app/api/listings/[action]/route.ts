@@ -8,7 +8,10 @@ import {
   newListing,
   savePhoto,
 } from "@/lib/listings";
-import { change } from "@/lib/users";
+import { change, isAdmin } from "@/lib/users";
+import { alertForListing } from "@/lib/alerts";
+import { log } from "@/lib/events";
+import { flagOn } from "@/lib/flags";
 
 /* "My listings": owners create, edit, send for review, close and delete their own listings. */
 
@@ -43,6 +46,12 @@ export async function POST(
   const me = await currentUser();
   if (!me) return fail("Please log in.", 401);
   if (!me.verified) return fail("Confirm your email first.", 403);
+  const team = isAdmin(me);
+  if (!team && !(await flagOn("ownerListings")))
+    return fail(
+      "Posting listings is paused for now. Please call us instead.",
+      403,
+    );
 
   if (action === "photo") {
     if (tooMany(`photo:${me.id}`, 60, 60 * 60_000))
@@ -84,21 +93,42 @@ export async function POST(
         (all) =>
           all.filter((l) => l.owner === me.id && l.status !== "closed").length,
       );
-      if (!id && count >= 10)
+      if (!id && count >= (team ? 500 : 10))
         return fail(
           "You can have up to 10 open listings. Close one to add another.",
         );
+      // Team members add new projects and the company's own listings, with builder and RERA details.
+      const project = team
+        ? {
+            source: "team" as const,
+            builder:
+              String(b.builder ?? "")
+                .trim()
+                .slice(0, 80) || undefined,
+            rera:
+              String(b.rera ?? "")
+                .trim()
+                .slice(0, 40) || undefined,
+            launch: b.launch === true || b.launch === "true",
+          }
+        : { source: "owner" as const };
       const listing = await changeListings((all) => {
         if (!id) {
-          const l = newListing({ id: me.id, name: me.name }, c);
+          const l = newListing(
+            { id: me.id, name: team ? "Aurelia Estates" : me.name },
+            c,
+          );
+          Object.assign(l, project);
           all.push(l);
           return l;
         }
         const l = all.find((x) => x.id === id && x.owner === me.id);
         if (!l) return undefined;
-        Object.assign(l, c.fields, { updatedAt: new Date().toISOString() });
-        // Edits to a live listing go back to the team before they show.
-        if (l.status === "live" || l.status === "rejected")
+        Object.assign(l, c.fields, project, {
+          updatedAt: new Date().toISOString(),
+        });
+        // Owners' edits to a live listing go back to the team before they show.
+        if (!team && (l.status === "live" || l.status === "rejected"))
           l.status = "pending";
         return l;
       });
@@ -117,14 +147,21 @@ export async function POST(
         const l = all.find((x) => x.id === id && x.owner === me.id);
         if (!l) return "missing";
         if (action === "submit" && l.photos.length === 0) return "photos";
-        l.status = action === "close" ? "closed" : "pending";
+        // Team listings go live straight away; owners' listings wait for review.
+        l.status = action === "close" ? "closed" : team ? "live" : "pending";
         l.updatedAt = new Date().toISOString();
         return l;
       });
       if (r === "missing") return fail("Listing not found.", 404);
       if (r === "photos")
         return fail("Add at least one photo before sending it for review.");
-      return ok({ listing: r });
+      let alerted = 0;
+      if (r.status === "live") {
+        await log(me.name, `published “${r.title}”`);
+        alerted = await alertForListing(r).catch(() => 0);
+      } else if (action === "submit")
+        await log(me.name, `sent “${r.title}” for review`);
+      return ok({ listing: r, alerted });
     }
 
     case "remove-photo": {

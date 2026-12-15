@@ -29,12 +29,43 @@ export type AccountUser = {
     at: string;
   }[];
   enquiries: { ref: string; topic: string; about: string; at: string }[];
+  photo: string;
 };
 
-type State = { loading: boolean; user: AccountUser | null; google: boolean };
-let state: State = { loading: true, user: null, google: false };
+export type SiteFlags = Partial<
+  Record<
+    | "ownerListings"
+    | "offers"
+    | "applications"
+    | "reports"
+    | "documents"
+    | "signups",
+    boolean
+  >
+>;
+
+type State = {
+  loading: boolean;
+  user: AccountUser | null;
+  google: boolean;
+  unread: number;
+  flags: SiteFlags;
+};
+let state: State = {
+  loading: true,
+  user: null,
+  google: false,
+  unread: 0,
+  flags: {},
+};
 const listeners = new Set<() => void>();
-const SERVER: State = { loading: true, user: null, google: false };
+const SERVER: State = {
+  loading: true,
+  user: null,
+  google: false,
+  unread: 0,
+  flags: {},
+};
 
 function set(next: Partial<State>) {
   state = { ...state, ...next };
@@ -58,7 +89,15 @@ export function loadAccount(force = false) {
   if (!loaded || force)
     loaded = fetch("/api/account/me", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d) => set({ loading: false, user: d.user, google: d.google }))
+      .then((d) =>
+        set({
+          loading: false,
+          user: d.user,
+          google: d.google,
+          unread: d.unread ?? 0,
+          flags: d.flags ?? {},
+        }),
+      )
       .catch(() => set({ loading: false }));
   return loaded;
 }
@@ -76,12 +115,10 @@ export async function accountApi<T = Record<string, unknown>>(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const d = (await r
-    .json()
-    .catch(() => ({
-      ok: false,
-      error: "Something went wrong. Please try again.",
-    }))) as {
+  const d = (await r.json().catch(() => ({
+    ok: false,
+    error: "Something went wrong. Please try again.",
+  }))) as {
     ok: boolean;
     error?: string;
     field?: string;
@@ -89,4 +126,24 @@ export async function accountApi<T = Record<string, unknown>>(
   } & T;
   if (d.ok && "user" in d) setUser(d.user ?? null);
   return d;
+}
+
+export const setUnread = (unread: number) => set({ unread });
+
+/** Calls the offers / applications / documents API. */
+export async function dealsApi<T = Record<string, unknown>>(
+  action: string,
+  body: object = {},
+) {
+  const r = await fetch(`/api/deals/${action}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  return (await r
+    .json()
+    .catch(() => ({
+      ok: false,
+      error: "Something went wrong. Please try again.",
+    }))) as { ok: boolean; error?: string; field?: string } & T;
 }

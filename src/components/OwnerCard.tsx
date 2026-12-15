@@ -26,7 +26,12 @@ export function OwnerCard({ l }: { l: OwnerListing }) {
           {l.purpose === "rent" ? "For rent" : "For sale"}
         </span>
         <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-full bg-ink/80 px-2.5 py-1 text-[11px] font-medium text-white">
-          <UserRound className="size-3" /> By owner
+          <UserRound className="size-3" />{" "}
+          {l.source === "team"
+            ? l.launch
+              ? "New launch"
+              : "Aurelia listing"
+            : "By owner"}
         </span>
       </div>
       <div className="p-5">

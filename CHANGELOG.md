@@ -3,6 +3,37 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.25.0] – 2026-12-15 · New projects, alerts, offers and applications
+
+New projects from the team dashboard, automatic new-home alerts, and the rest of the account features.
+
+### Team dashboard
+- **Add new project**: the team adds a project or listing (photos, builder, RERA number, "new launch") and it goes live when they press Publish. No review needed for the team's own listings.
+- New listings show straight away in search results ("Just listed") and on New Projects ("Just launched").
+- New tabs: Offers & applications, Reports, Activity log, and System & jobs (config checks, Node version, memory, data files, on/off switches for features, and jobs you can run now).
+- Approving, taking down or sending back a listing now notifies the owner and is logged.
+
+### Automation: new-home alerts
+- Logged-in members' searches are remembered for 60 days.
+- When a listing goes live (published, approved or imported), every member whose searches in the last 30 days, or saved searches, match it gets an in-site notification and an email (if "Email me when new homes match" is on). Each person hears about each home once.
+- A daily job does the same sweep; run it from the dashboard or from a scheduler calling `/api/cron` with `CRON_SECRET`. Other jobs: close owner listings after 90 days, clean up unused files and old devices.
+
+### Buyers and tenants
+- Make an offer on homes for sale (at least 50% and at most 150% of the asking price). The seller or our team can accept, decline or counter; buyers can accept a counter or withdraw.
+- Apply to rent, with income, move-in date, household and documents. Apply for a home loan on the Home Loan page, with the EMI worked out.
+- Report a listing. Three open reports hide a website listing until the team checks it.
+- Private documents (PDF, JPG, PNG) to attach to applications. Only the member, the landlord they applied to, and the team can open them.
+
+### Accounts
+- Notifications page and a bell with the unread count in the header.
+- Profile photo.
+- "Where you're signed in": every device, with its own Sign out.
+- The demo login was removed; only real accounts.
+
+### Notes
+- Alert emails go through Autoappy as `kind: "notice"`; the Autoappy workflow needs one more Gmail step for that kind before alert emails are sent.
+- Data is still kept in JSON files in `.data/`; use a database before going live.
+
 ## [0.24.1] – 2026-12-15 · Saved-homes counter fix
 
 ### Fixed

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { EmiCalculator } from "@/components/MortgageCalculator";
 import { AffordCalculator } from "@/components/AffordCalculator";
+import { LoanApplication } from "@/components/LoanApplication";
 
 export const metadata: Metadata = {
   title: "Home loan EMI & affordability calculator",
@@ -131,6 +132,16 @@ export default function HomeLoanPage() {
           <Link href="/contact" className="btn btn-primary mt-6">
             Get loan offers from an advisor
           </Link>
+        </section>
+        <section id="apply" className="scroll-mt-28">
+          <h2 className="h-section text-2xl sm:text-3xl">
+            Apply for a home loan
+          </h2>
+          <p className="mt-2 mb-6 text-muted">
+            We compare offers from partner banks for you. Free, and it
+            doesn&apos;t affect your credit score until you choose a bank.
+          </p>
+          <LoanApplication />
         </section>
         <section>
           <h2 className="h-section text-2xl sm:text-3xl">Before you apply</h2>

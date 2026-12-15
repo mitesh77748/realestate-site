@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  Bell,
+  FileText,
+  Handshake,
   Building2,
   Download,
   Heart,
@@ -20,6 +23,12 @@ import { setSaved } from "@/lib/favorites";
 import { setSearches } from "@/lib/saved-searches";
 import { setTracked } from "@/lib/tracked";
 import { formatDate } from "@/lib/format";
+import {
+  Devices,
+  MyDeals,
+  MyDocuments,
+  ProfilePhoto,
+} from "@/components/account/AccountExtras";
 
 function Section({
   title,
@@ -108,10 +117,16 @@ export function AccountDashboard() {
               {formatDate(user.createdAt.slice(0, 10))}
             </p>
           </div>
-          <button type="button" onClick={logout} className="btn btn-outline">
-            <LogOut className="size-4" />
-            Log out
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/account/notifications" className="btn btn-outline">
+              <Bell className="size-4" />
+              Notifications
+            </Link>
+            <button type="button" onClick={logout} className="btn btn-outline">
+              <LogOut className="size-4" />
+              Log out
+            </button>
+          </div>
         </section>
 
         <Section title="Your activity" icon={Heart}>
@@ -172,6 +187,16 @@ export function AccountDashboard() {
           </div>
         </Section>
 
+        <div id="deals" className="scroll-mt-28">
+          <Section title="Offers and applications" icon={Handshake}>
+            <MyDeals />
+          </Section>
+        </div>
+
+        <Section title="Documents" icon={FileText}>
+          <MyDocuments />
+        </Section>
+
         <Section title="Your enquiries" icon={MessageSquare}>
           {user.enquiries.length === 0 ? (
             <p className="text-sm text-muted">
@@ -198,6 +223,9 @@ export function AccountDashboard() {
 
       <div className="space-y-6">
         <Section title="Profile" icon={MessageSquare}>
+          <div className="mb-5">
+            <ProfilePhoto user={user} />
+          </div>
           <form
             className="space-y-3"
             onSubmit={async (e) => {
@@ -330,6 +358,10 @@ export function AccountDashboard() {
               Sign out on all other devices
             </button>
             <Note n={secNote} />
+            <div className="border-t border-line pt-4">
+              <p className="mb-1 font-semibold">Where you&apos;re signed in</p>
+              <Devices />
+            </div>
           </div>
         </Section>
 

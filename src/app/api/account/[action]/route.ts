@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { checkCode } from "@/lib/otp";
 import { checkEmail, checkPhone, formatPhone } from "@/lib/verify";
+import { dropNotices, log, markRead, noticesFor } from "@/lib/events";
+import { flagOn, getFlags } from "@/lib/flags";
+import { deletePhoto, savePhoto } from "@/lib/listings";
 import {
+  currentSession,
   currentUser,
   emailCode,
   endSession,
@@ -38,16 +42,38 @@ export async function GET(
 ) {
   const { action } = await ctx.params;
   const u = await currentUser();
-  if (action === "me")
+  if (action === "me") {
+    const flags = await getFlags();
     return ok({
       user: u ? publicUser(u) : null,
+      unread: u ? (await noticesFor(u.id)).filter((n) => !n.read).length : 0,
       google: Boolean(
         process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET,
       ),
+      flags,
     });
+  }
+  if (action === "notifications") {
+    if (!u) return fail("Please log in.", 401);
+    return ok({ notices: await noticesFor(u.id) });
+  }
+  if (action === "sessions") {
+    const cur = await currentSession();
+    if (!cur) return fail("Please log in.", 401);
+    return ok({
+      sessions: (cur.user.sessions ?? []).map((d) => ({
+        id: d.id,
+        device: d.device,
+        at: d.at,
+        seen: d.seen,
+        current: d.id === cur.session.id,
+      })),
+    });
+  }
   if (action === "export") {
     if (!u) return fail("Please log in.", 401);
-    const { password: _pw, sessionVersion: _v, ...data } = u;
+    const { password: _pw, sessionVersion: _v, sessions, ...data } = u;
+    void sessions;
     void _pw;
     void _v;
     return new NextResponse(
@@ -75,6 +101,25 @@ export async function POST(
   if (origin && new URL(origin).host !== new URL(request.url).host)
     return fail("Bad origin", 403);
   const { action } = await ctx.params;
+  if (action === "avatar") {
+    const me = await currentUser();
+    if (!me) return fail("Please log in.", 401);
+    if (tooMany(`avatar:${me.id}`, 20, 60 * 60_000))
+      return fail("Too many uploads. Try again later.", 429);
+    const file = (await request.formData().catch(() => undefined))?.get("file");
+    if (!(file instanceof File)) return fail("Choose a photo.");
+    if (file.size > 3 * 1024 * 1024) return fail("Use a photo under 3 MB.");
+    const saved = await savePhoto(file);
+    if ("error" in saved) return fail(saved.error!);
+    const old = me.photo;
+    const u = await change((db) => {
+      const x = db.users.find((y) => y.id === me.id)!;
+      x.photo = saved.name;
+      return x;
+    });
+    if (old) await deletePhoto(old);
+    return ok({ user: publicUser(u) });
+  }
   const b = ((await request.json().catch(() => ({}))) ?? {}) as Body;
   const ip =
     request.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
@@ -82,6 +127,11 @@ export async function POST(
 
   switch (action) {
     case "signup": {
+      if (!(await flagOn("signups")))
+        return fail(
+          "New accounts are paused for now. Please call us instead.",
+          403,
+        );
       if (tooMany(`signup:${ip}`, 10, 60 * 60_000))
         return fail("Too many sign-ups from here. Try again later.", 429);
       const name = str(b, "name", 80);
@@ -134,6 +184,7 @@ export async function POST(
           : ok({ step: "code", token: sent.token });
       }
       await startSession(u);
+      await log(u.name, "logged in");
       return ok({ user: publicUser(u) });
     }
 
@@ -153,6 +204,7 @@ export async function POST(
           400,
           "code",
         );
+      const wasNew = !(await findByEmail(email))?.verified;
       const u = await change((db) => {
         const x = db.users.find((y) => y.email === email);
         if (x) x.verified = true;
@@ -160,6 +212,10 @@ export async function POST(
       });
       if (!u) return fail("Account not found.", 404);
       await startSession(u);
+      await log(
+        u.name,
+        wasNew ? `created an account (${u.email})` : "logged in with a code",
+      );
       return ok({ user: publicUser(u) });
     }
 
@@ -204,7 +260,8 @@ export async function POST(
         return x;
       });
       if (!u) return fail("Account not found.", 404);
-      await startSession(u);
+      await startSession(u, { keepOnly: true });
+      await log(u.name, "reset their password", "warn");
       return ok({ user: publicUser(u) });
     }
 
@@ -214,10 +271,28 @@ export async function POST(
   }
 
   // Everything below needs a signed-in user.
-  const me = await currentUser();
-  if (!me) return fail("Please log in.", 401);
+  const cur = await currentSession();
+  const me = cur?.user;
+  if (!cur || !me) return fail("Please log in.", 401);
 
   switch (action) {
+    case "revoke": {
+      const id = str(b, "id", 40);
+      if (id === cur.session.id) {
+        await endSession();
+        return ok({ signedOut: true });
+      }
+      await change((db) => {
+        const x = db.users.find((y) => y.id === me.id)!;
+        x.sessions = (x.sessions ?? []).filter((d) => d.id !== id);
+      });
+      return ok();
+    }
+
+    case "notifications-read":
+      await markRead(me.id, str(b, "id", 40) || undefined);
+      return ok();
+
     case "profile": {
       const name = str(b, "name", 80);
       const phone = str(b, "phone", 30);
@@ -254,7 +329,8 @@ export async function POST(
         x.sessionVersion++;
         return x;
       });
-      await startSession(u);
+      await startSession(u, { keepOnly: true });
+      await log(u.name, "changed their password");
       return ok({ user: publicUser(u) });
     }
 
@@ -273,7 +349,7 @@ export async function POST(
         x.sessionVersion++;
         return x;
       });
-      await startSession(u);
+      await startSession(u, { keepOnly: true });
       return ok();
     }
 
@@ -332,10 +408,13 @@ export async function POST(
         )
       )
         return fail("Your password is not right.", 400, "password");
+      await endSession();
       await change((db) => {
         db.users = db.users.filter((y) => y.id !== me.id);
       });
-      await endSession();
+      await dropNotices(me.id);
+      if (me.photo) await deletePhoto(me.photo);
+      await log(me.name, "deleted their account", "warn");
       return ok();
     }
   }

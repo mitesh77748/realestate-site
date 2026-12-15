@@ -55,6 +55,18 @@ export type User = {
   searches: SavedSearch[];
   tracked: Tracked[];
   enquiries: Enquiry[];
+  /** Profile photo file name (served from /api/uploads/). */
+  photo?: string;
+  /** Signed-in devices. A session cookie only works while its id is listed here. */
+  sessions?: Session[];
+};
+
+export type Session = {
+  id: string;
+  device: string;
+  ip: string;
+  at: string;
+  seen: string;
 };
 
 type Db = { users: User[] };
@@ -177,6 +189,7 @@ export function publicUser(u: User) {
     searches: u.searches,
     tracked: u.tracked,
     enquiries: u.enquiries,
+    photo: u.photo ? `/api/uploads/${u.photo}` : "",
   };
 }
 
@@ -202,18 +215,20 @@ const SECRET = sessionSecret();
 const sign = (s: string) =>
   createHmac("sha256", SECRET).update(s).digest("base64url");
 
-export function sessionToken(u: User) {
+export function sessionToken(u: User, sid: string) {
   const body = Buffer.from(
     JSON.stringify({
       u: u.id,
       v: u.sessionVersion,
+      s: sid,
       x: Date.now() + SESSION_DAYS * 86_400_000,
     }),
   ).toString("base64url");
   return `${body}.${sign(body)}`;
 }
 
-export async function userFromToken(token: string | undefined) {
+/** The account and device a session cookie belongs to, if the cookie is still valid. */
+export async function sessionFromToken(token: string | undefined) {
   if (!token) return undefined;
   const [body, sig] = token.split(".");
   if (!body || !sig) return undefined;
@@ -224,16 +239,21 @@ export async function userFromToken(token: string | undefined) {
   )
     return undefined;
   try {
-    const { u, v, x } = JSON.parse(
+    const { u, v, s, x } = JSON.parse(
       Buffer.from(body, "base64url").toString(),
-    ) as { u: string; v: number; x: number };
+    ) as { u: string; v: number; s: string; x: number };
     if (Date.now() > x) return undefined;
     const user = await findById(u);
-    return user && user.sessionVersion === v ? user : undefined;
+    if (!user || user.sessionVersion !== v) return undefined;
+    const session = user.sessions?.find((d) => d.id === s);
+    return session ? { user, session } : undefined;
   } catch {
     return undefined;
   }
 }
+
+export const userFromToken = async (token: string | undefined) =>
+  (await sessionFromToken(token))?.user;
 
 /** Adds an enquiry to the history of the account with this email, if there is one. */
 export async function recordEnquiry(email: string, e: Enquiry) {

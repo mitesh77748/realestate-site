@@ -23,6 +23,12 @@ export type OwnerListing = {
   possession: string;
   description: string;
   photos: string[];
+  /** "owner" = posted by the owner; "team" = added by the Aurelia team (new projects, resale stock). */
+  source?: "owner" | "team";
+  /** New-project details (team listings). */
+  builder?: string;
+  rera?: string;
+  launch?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -75,6 +81,9 @@ export const CSV_COLUMNS = [
   "possession",
   "description",
   "ownerName",
+  "builder",
+  "rera",
+  "launch",
   "createdAt",
 ] as const;
 

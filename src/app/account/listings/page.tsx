@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageHeader } from "@/components/PageHeader";
 import { ListingManager } from "@/components/account/ListingManager";
+import { IncomingDeals } from "@/components/account/IncomingDeals";
 
 export const metadata: Metadata = {
   title: "My listings",
@@ -20,6 +21,10 @@ export default function MyListingsPage() {
       />
       <div className="container-x py-12">
         <ListingManager />
+        <section className="mt-14">
+          <h2 className="mb-4 font-serif text-2xl">Offers and applications</h2>
+          <IncomingDeals empty="When buyers make offers or tenants apply for your listings, they appear here." />
+        </section>
       </div>
     </>
   );

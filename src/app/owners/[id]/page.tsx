@@ -6,6 +6,7 @@ import { Suspense } from "react";
 import { ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { LeadForm } from "@/components/LeadForm";
+import { HomeActions } from "@/components/HomeActions";
 import { cityOf, getArea } from "@/data/areas";
 import { formatCompactMoney, formatMoney, typeLabels } from "@/lib/format";
 import { getListing } from "@/lib/listings";
@@ -71,6 +72,8 @@ async function Listing({ params }: Pick<PageProps<"/owners/[id]">, "params">) {
     ...(l.facing ? [["Facing", l.facing] as [string, string]] : []),
     ["Furnishing", l.furnishing || "—"],
     ["Possession", l.possession],
+    ...(l.builder ? [["Builder", l.builder] as [string, string]] : []),
+    ...(l.rera ? [["RERA number", l.rera] as [string, string]] : []),
   ];
 
   return (
@@ -108,7 +111,11 @@ async function Listing({ params }: Pick<PageProps<"/owners/[id]">, "params">) {
             </p>
             <p className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-1.5 text-sm text-emerald-900">
               <ShieldCheck className="size-4" />
-              Posted by the owner, checked by our team
+              {l.source === "team"
+                ? l.launch
+                  ? "New launch, listed by Aurelia Estates"
+                  : "Listed by Aurelia Estates"
+                : "Posted by the owner, checked by our team"}
             </p>
           </div>
           <dl className="grid grid-cols-2 gap-4 sm:grid-cols-3">
@@ -145,6 +152,14 @@ async function Listing({ params }: Pick<PageProps<"/owners/[id]">, "params">) {
           )}
         </div>
         <aside className="lg:sticky lg:top-24 lg:self-start">
+          <div className="card mb-6 p-6">
+            <HomeActions
+              home={`o:${l.id}`}
+              purpose={l.purpose}
+              price={l.price}
+              title={l.title}
+            />
+          </div>
           <div className="card p-6">
             <h2 className="font-serif text-2xl">Book a visit</h2>
             <p className="mt-1 text-sm text-muted">

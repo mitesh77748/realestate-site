@@ -1,27 +1,97 @@
-import { cookies } from "next/headers";
+import { randomUUID } from "node:crypto";
+import { cookies, headers } from "next/headers";
 import { sendCode } from "@/lib/leads";
 import { newCode } from "@/lib/otp";
 import {
   SESSION_COOKIE,
   SESSION_DAYS,
   change,
+  sessionFromToken,
   sessionToken,
-  userFromToken,
   type User,
 } from "@/lib/users";
 
-/** The signed-in user for this request, if any. */
-export async function currentUser() {
-  return userFromToken((await cookies()).get(SESSION_COOKIE)?.value);
+/** The signed-in user and their device for this request, if any. */
+export async function currentSession() {
+  const found = await sessionFromToken(
+    (await cookies()).get(SESSION_COOKIE)?.value,
+  );
+  if (found && Date.now() - Date.parse(found.session.seen) > 5 * 60_000) {
+    // Remember when each device was last used (at most every 5 minutes).
+    await change((db) => {
+      const d = db.users
+        .find((y) => y.id === found.user.id)
+        ?.sessions?.find((z) => z.id === found.session.id);
+      if (d) d.seen = new Date().toISOString();
+    });
+  }
+  return found;
 }
 
-export async function startSession(u: User) {
+export async function currentUser() {
+  return (await currentSession())?.user;
+}
+
+/** "Chrome on Windows" from the browser's user-agent text. */
+export function deviceName(ua: string) {
+  const browser = /Edg\//.test(ua)
+    ? "Edge"
+    : /OPR\//.test(ua)
+      ? "Opera"
+      : /SamsungBrowser/.test(ua)
+        ? "Samsung Internet"
+        : /Chrome\//.test(ua)
+          ? "Chrome"
+          : /Firefox\//.test(ua)
+            ? "Firefox"
+            : /Safari\//.test(ua)
+              ? "Safari"
+              : "A browser";
+  const os = /Android/.test(ua)
+    ? "Android"
+    : /iPhone|iPad/.test(ua)
+      ? "iPhone / iPad"
+      : /Windows/.test(ua)
+        ? "Windows"
+        : /Mac OS X/.test(ua)
+          ? "Mac"
+          : /Linux/.test(ua)
+            ? "Linux"
+            : "";
+  return os ? `${browser} on ${os}` : browser;
+}
+
+/**
+ * Signs in on this device. keepOnly: also signs out every other device (after a password change
+ * or "sign out everywhere else").
+ */
+export async function startSession(
+  u: User,
+  opts: { keepOnly?: boolean; replace?: string } = {},
+) {
+  const h = await headers();
+  const now = new Date().toISOString();
+  const sid = randomUUID().slice(0, 16);
+  const session = {
+    id: sid,
+    device: deviceName(h.get("user-agent") ?? ""),
+    ip: (
+      h.get("x-forwarded-for")?.split(",")[0].trim() || "this network"
+    ).slice(0, 45),
+    at: now,
+    seen: now,
+  };
   const fresh = await change((db) => {
     const x = db.users.find((y) => y.id === u.id);
-    if (x) x.lastLogin = new Date().toISOString();
-    return x ?? u;
+    if (!x) return u;
+    x.lastLogin = now;
+    const kept = opts.keepOnly
+      ? []
+      : (x.sessions ?? []).filter((d) => d.id !== opts.replace);
+    x.sessions = [session, ...kept].slice(0, 10);
+    return x;
   });
-  (await cookies()).set(SESSION_COOKIE, sessionToken(fresh), {
+  (await cookies()).set(SESSION_COOKIE, sessionToken(fresh, sid), {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
@@ -30,7 +100,19 @@ export async function startSession(u: User) {
   });
 }
 
+/** Signs out this device (and forgets it in the account's device list). */
 export async function endSession() {
+  const found = await sessionFromToken(
+    (await cookies()).get(SESSION_COOKIE)?.value,
+  );
+  if (found)
+    await change((db) => {
+      const x = db.users.find((y) => y.id === found.user.id);
+      if (x)
+        x.sessions = (x.sessions ?? []).filter(
+          (d) => d.id !== found.session.id,
+        );
+    });
   (await cookies()).delete(SESSION_COOKIE);
 }
 

@@ -18,6 +18,7 @@ import { CompareButton } from "@/components/CompareButton";
 import { JsonLd } from "@/components/JsonLd";
 import { FloorPlanDrawing } from "@/components/FloorPlanDrawing";
 import { LeadForm } from "@/components/LeadForm";
+import { HomeActions } from "@/components/HomeActions";
 import { ListingsMap } from "@/components/listings/ListingsMap";
 import { EmiCalculator } from "@/components/MortgageCalculator";
 import { Gallery } from "@/components/property/Gallery";
@@ -259,7 +260,11 @@ export default async function PropertyPage({
               Enquire about this home
             </a>
             <ShareButton title={p.title} />
-            <CompareButton slug={p.slug} withLabel className="border border-line" />
+            <CompareButton
+              slug={p.slug}
+              withLabel
+              className="border border-line"
+            />
             <FavoriteButton slug={p.slug} className="border border-line" />
           </div>
         </div>
@@ -503,6 +508,14 @@ export default async function PropertyPage({
                 </a>
               </div>
             )}
+            <div className="border-t border-line pt-5">
+              <HomeActions
+                home={`p:${p.slug}`}
+                purpose={p.purpose}
+                price={p.price}
+                title={p.title}
+              />
+            </div>
             <div className="border-t border-line pt-5">
               <p className="mb-3 font-serif text-lg">
                 {p.type === "land" || p.status === "off-plan"

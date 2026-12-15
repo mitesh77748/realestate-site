@@ -65,6 +65,9 @@ const blank = {
   possession: "Ready to move",
   title: "",
   description: "",
+  builder: "",
+  rera: "",
+  launch: "",
 };
 type Draft = typeof blank;
 const toDraft = (l: OwnerListing): Draft =>
@@ -73,7 +76,13 @@ const toDraft = (l: OwnerListing): Draft =>
     ...Object.fromEntries(
       Object.entries(l).map(([k, v]) => [
         k,
-        typeof v === "number" ? String(v) : v,
+        typeof v === "number"
+          ? String(v)
+          : typeof v === "boolean"
+            ? v
+              ? "true"
+              : ""
+            : v,
       ]),
     ),
   }) as Draft;
@@ -82,7 +91,13 @@ export function ListingManager() {
   const router = useRouter();
   const { user, loading } = useAccount();
   const [list, setList] = useState<OwnerListing[] | null>(null);
-  const [editing, setEditing] = useState<OwnerListing | "new" | null>(null);
+  // "Add new project" on the team dashboard links here with ?new=1 to open the editor straight away.
+  const [editing, setEditing] = useState<OwnerListing | "new" | null>(() =>
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("new") === "1"
+      ? "new"
+      : null,
+  );
   const [note, setNote] = useState("");
 
   const refresh = useCallback(
@@ -100,6 +115,8 @@ export function ListingManager() {
   if (!user || !list)
     return <div className="card h-80 animate-pulse bg-cream" />;
 
+  const team = user.role === "admin";
+
   async function act(action: string, l: OwnerListing) {
     if (
       action === "delete" &&
@@ -112,8 +129,9 @@ export function ListingManager() {
     setNote(
       d.ok
         ? ({
-            submit:
-              "Sent for review. We usually check listings within one working day.",
+            submit: team
+              ? "Published. It's on the website now, and members who searched for homes like it are being told."
+              : "Sent for review. We usually check listings within one working day.",
             close: "Listing closed.",
             reopen: "Sent for review again.",
             delete: "Listing deleted.",
@@ -126,6 +144,7 @@ export function ListingManager() {
   if (editing)
     return (
       <ListingEditor
+        team={team}
         start={editing === "new" ? null : editing}
         onDone={(msg) => {
           setEditing(null);
@@ -217,7 +236,7 @@ export function ListingManager() {
                     className="btn btn-primary btn-sm"
                   >
                     <Send className="size-3.5" />
-                    Send for review
+                    {team ? "Publish" : "Send for review"}
                   </button>
                 )}
                 {l.status === "live" && (
@@ -284,7 +303,9 @@ function L({
 function ListingEditor({
   start,
   onDone,
+  team,
 }: {
+  team: boolean;
   start: OwnerListing | null;
   onDone: (msg: string) => void;
 }) {
@@ -508,6 +529,38 @@ function ListingEditor({
             ))}
           </select>
         </L>
+        {team && (
+          <>
+            <L t="Builder / developer (new projects)">
+              <input
+                value={d.builder}
+                onChange={set("builder")}
+                className="field"
+                placeholder="e.g. Godrej Properties"
+              />
+            </L>
+            <L t="RERA registration number">
+              <input
+                value={d.rera}
+                onChange={set("rera")}
+                className="field"
+                placeholder="e.g. P52100012345"
+              />
+            </L>
+            <label className="flex items-center gap-2 text-sm sm:col-span-2">
+              <input
+                type="checkbox"
+                className="accent-gold"
+                checked={d.launch === "true"}
+                onChange={(e) =>
+                  setD({ ...d, launch: e.target.checked ? "true" : "" })
+                }
+              />
+              This is a new project launch (shows under New Projects and tells
+              matching buyers)
+            </label>
+          </>
+        )}
         <L t="Listing title" className="sm:col-span-2">
           <input
             value={d.title}

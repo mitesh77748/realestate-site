@@ -6,6 +6,8 @@ import { ListingFilters } from "@/components/listings/ListingFilters";
 import { ListingsMap, type MapItem } from "@/components/listings/ListingsMap";
 import { PropertyCard } from "@/components/PropertyCard";
 import { SaveSearchButton } from "@/components/SaveSearchButton";
+import { JustListed } from "@/components/JustListed";
+import { SearchRecorder } from "@/components/SearchRecorder";
 import { shortMoney } from "@/lib/filters";
 import { formatPrice, typePlurals } from "@/lib/format";
 import {
@@ -95,6 +97,8 @@ async function Listings({
           view={view}
           count={results.length}
         />
+        <SearchRecorder query={queryOf(params)} />
+        <JustListed filters={filters} />
 
         {results.length === 0 ? (
           <div className="card mt-8 flex flex-col items-center gap-3 px-6 py-20 text-center">
