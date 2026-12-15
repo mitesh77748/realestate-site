@@ -159,3 +159,16 @@ body {
   font-weight: 500;
   margin-left: 4px;
 }
+
+/* Header badge "pops" when its number changes. */
+@keyframes pop {
+  0% {
+    transform: scale(0.4);
+  }
+  70% {
+    transform: scale(1.25);
+  }
+  100% {
+    transform: scale(1);
+  }
+}

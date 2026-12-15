@@ -4,6 +4,7 @@ import { nav, site } from "@/lib/site";
 import { Logo } from "./Logo";
 import { MobileMenu } from "./MobileMenu";
 import { SavedLink } from "./SavedLink";
+import { properties } from "@/data/properties";
 import { CompareLink } from "./CompareLink";
 import { AccountLink } from "./AccountLink";
 
@@ -45,7 +46,7 @@ export function Header() {
           </nav>
           <div className="flex items-center gap-2">
             <CompareLink />
-            <SavedLink />
+            <SavedLink known={properties.map((p) => p.slug)} />
             <AccountLink />
             <Link
               href="/sell"

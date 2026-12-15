@@ -3,7 +3,13 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
-## [0.24.0] – 2026-12-15 · Sell & manage (from Lantern Homes)
+## [0.24.1] – 2026-12-15 · Saved-homes counter fix
+
+### Fixed
+- The heart in the header counted saved homes that are no longer on the site, so it could show 4 while the Saved page listed 1. Removed homes are now dropped and the number always matches the Saved page.
+- The header heart turns gold and its number pops when you save or unsave a home.
+
+ – 2026-12-15 · Sell & manage (from Lantern Homes)
 
 ### Added
 - My listings at `/account/listings`: owners post a flat, house, plot or shop for free, with up to 8 photos (JPG, PNG or WebP, 6 MB each), edit it, send it for review, mark it sold/let, or delete it.
