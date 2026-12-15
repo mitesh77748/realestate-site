@@ -8,7 +8,7 @@ export type AccountUser = {
   phone: string;
   verified: boolean;
   twoStep: boolean;
-  role: "member" | "owner" | "admin";
+  role: "member" | "owner" | "staff" | "admin";
   alerts: boolean;
   hasPassword: boolean;
   google: boolean;

@@ -8,7 +8,7 @@ import {
   newListing,
   savePhoto,
 } from "@/lib/listings";
-import { change, isAdmin } from "@/lib/users";
+import { change, isTeam } from "@/lib/users";
 import { alertForListing } from "@/lib/alerts";
 import { log } from "@/lib/events";
 import { flagOn } from "@/lib/flags";
@@ -46,7 +46,7 @@ export async function POST(
   const me = await currentUser();
   if (!me) return fail("Please log in.", 401);
   if (!me.verified) return fail("Confirm your email first.", 403);
-  const team = isAdmin(me);
+  const team = isTeam(me);
   if (!team && !(await flagOn("ownerListings")))
     return fail(
       "Posting listings is paused for now. Please call us instead.",

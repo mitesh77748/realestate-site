@@ -115,7 +115,7 @@ export function ListingManager() {
   if (!user || !list)
     return <div className="card h-80 animate-pulse bg-cream" />;
 
-  const team = user.role === "admin";
+  const team = user.role === "admin" || user.role === "staff";
 
   async function act(action: string, l: OwnerListing) {
     if (

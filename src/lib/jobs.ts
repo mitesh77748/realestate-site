@@ -4,6 +4,7 @@ import { alertSweep } from "@/lib/alerts";
 import { docs, DOCS_DIR } from "@/lib/deals";
 import { log, notify } from "@/lib/events";
 import { savedReminderSweep } from "@/lib/saved-reminders";
+import { pullVisits } from "@/lib/visits";
 import { allListings, changeListings, UPLOADS } from "@/lib/listings";
 import { DATA_DIR, jsonList } from "@/lib/store";
 import { allUsers, change } from "@/lib/users";
@@ -23,6 +24,11 @@ export const JOBS = {
     name: "Saved-home reminders",
     about:
       "Reminds members about homes they saved but haven't enquired about (after 3 hours, 2 days and 5 days), and tells them about price drops. Sends 10:00–19:30 India time only; run it every hour.",
+  },
+  visits: {
+    name: "Site visits ↔ CRM",
+    about:
+      "Reads open site visits back from Auto Appy CRM and shows changes made there (new time, done, cancelled) on the website. Run it every 15 minutes.",
   },
   expire: {
     name: "Expire old listings",
@@ -56,6 +62,10 @@ export async function runJob(job: Job, by: string) {
   if (job === "saved") {
     const n = await savedReminderSweep();
     result = `${n} member${n === 1 ? "" : "s"} reminded about saved homes`;
+  }
+  if (job === "visits") {
+    const n = await pullVisits(() => true, 10, 200);
+    result = `${n} visit${n === 1 ? "" : "s"} changed in the CRM`;
   }
   if (job === "expire") {
     const cut = Date.now() - 90 * 86_400_000;

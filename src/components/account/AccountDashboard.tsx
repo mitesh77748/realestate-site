@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
   Bell,
+  CalendarCheck,
   FileText,
   Handshake,
   Building2,
@@ -164,6 +165,25 @@ export function AccountDashboard() {
           <p className="mt-3 text-xs text-muted">
             Saved on any device where you&apos;re logged in.
           </p>
+        </Section>
+
+        <Section title="My visits and bookings" icon={CalendarCheck}>
+          <p className="text-sm text-muted">
+            See your site visits, change their time, and follow every step of a
+            home you&apos;re booking: token, agreement, loan, registration and
+            keys.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href="/account/homes" className="btn btn-primary">
+              Open my visits and bookings
+            </Link>
+            {(user.role === "staff" || user.role === "admin") && (
+              <Link href="/staff" className="btn btn-outline">
+                <LayoutDashboard className="size-4" />
+                Team workspace
+              </Link>
+            )}
+          </div>
         </Section>
 
         <Section title="Sell or rent out" icon={Building2}>

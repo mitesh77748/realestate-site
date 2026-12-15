@@ -45,7 +45,7 @@ export type User = {
   google?: string;
   verified: boolean;
   twoStep: boolean;
-  role: "member" | "owner" | "admin";
+  role: "member" | "owner" | "staff" | "admin";
   /** Raised to sign out every device. */
   sessionVersion: number;
   alerts: boolean;
@@ -173,6 +173,11 @@ export function isAdmin(u: Pick<User, "email" | "role" | "verified">) {
 }
 
 /** What the browser may see about a user. */
+/** Admins and employees ("staff"): they manage site visits, bookings and new projects. */
+export function isTeam(u: Pick<User, "email" | "role" | "verified">) {
+  return isAdmin(u) || (u.verified && u.role === "staff");
+}
+
 export function publicUser(u: User) {
   return {
     name: u.name,

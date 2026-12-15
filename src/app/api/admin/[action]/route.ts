@@ -9,7 +9,7 @@ import {
   parseCsv,
   toCsv,
 } from "@/lib/listings";
-import { allUsers, isAdmin } from "@/lib/users";
+import { allUsers, change as changeUsers, isAdmin } from "@/lib/users";
 import { alertForListing } from "@/lib/alerts";
 import { log, notify, readActivity } from "@/lib/events";
 import { FLAGS, getFlags, setFlag, type Flag } from "@/lib/flags";
@@ -209,6 +209,30 @@ export async function POST(
   const { action } = await ctx.params;
   const me = await admin();
   if (!me) return fail("Team members only.", 403);
+
+  if (action === "set-role") {
+    const b = (await request.json().catch(() => ({}))) as {
+      email?: string;
+      role?: string;
+    };
+    const role = b.role === "staff" ? "staff" : b.role === "owner" ? "owner" : "member";
+    const email = String(b.email ?? "").trim().toLowerCase();
+    const done = await changeUsers((db) => {
+      const u = db.users.find((x) => x.email === email);
+      if (!u || u.role === "admin" || isAdmin(u)) return undefined;
+      u.role = role;
+      return u;
+    });
+    if (!done)
+      return fail(
+        "No account uses that email (or it is an admin). Ask them to create a free account first, then try again.",
+        404,
+      );
+    await log(me.name, `set ${done.name} (${done.email}) as ${role === "staff" ? "employee" : role}`);
+    if (role === "staff")
+      await notify(done.id, "You now have an employee login. Open the team workspace to manage site visits, bookings and new projects.", "/staff");
+    return ok();
+  }
 
   if (action === "review") {
     const b = (await request.json().catch(() => ({}))) as {

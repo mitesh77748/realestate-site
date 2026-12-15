@@ -145,6 +145,24 @@ export function LeadForm({
               </label>
             ))}
           </div>
+          <label className="label mt-3 block" htmlFor={`${topic}-visitAt`}>
+            Preferred date and time (optional)
+          </label>
+          <input
+            id={`${topic}-visitAt`}
+            name="visitAt"
+            type="datetime-local"
+            defaultValue={v.visitAt}
+            className="field"
+            aria-invalid={Boolean(err.visitAt)}
+          />
+          {err.visitAt ? (
+            <p className="mt-1 text-xs text-red-600">{err.visitAt}</p>
+          ) : (
+            <p className="mt-1 text-[11px] text-muted">
+              India time, 10 am – 7 pm. With an account, you can change it later.
+            </p>
+          )}
         </fieldset>
       )}
       <div>

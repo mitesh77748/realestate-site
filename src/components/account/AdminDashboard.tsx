@@ -108,6 +108,20 @@ export function AdminDashboard() {
     );
   if (!data) return <div className="card h-96 animate-pulse bg-cream" />;
 
+  async function setRole(email: string, role: string) {
+    const r = await fetch("/api/admin/set-role", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, role }),
+    }).then((x) => x.json());
+    setNote(
+      r.ok
+        ? `${email} is now ${role === "staff" ? "an employee" : `a ${role}`}.`
+        : r.error,
+    );
+    refresh();
+  }
+
   async function review(
     l: OwnerListing,
     decision: "approve" | "reject" | "close",
@@ -383,7 +397,22 @@ export function AdminDashboard() {
                 )}
               </td>
               <td className="pr-3">{u.phone || "—"}</td>
-              <td className="pr-3 capitalize">{u.role}</td>
+              <td className="pr-3">
+                {u.role === "admin" ? (
+                  "Admin"
+                ) : (
+                  <select
+                    aria-label={`Role for ${u.email}`}
+                    value={u.role}
+                    onChange={(e) => setRole(u.email, e.target.value)}
+                    className="rounded-lg border border-line bg-white px-2 py-1 text-sm"
+                  >
+                    <option value="member">Member</option>
+                    <option value="owner">Owner</option>
+                    <option value="staff">Employee</option>
+                  </select>
+                )}
+              </td>
               <td className="pr-3 text-muted">{day(u.createdAt)}</td>
               <td className="pr-3 text-muted">{day(u.lastLogin)}</td>
               <td>{u.enquiries}</td>

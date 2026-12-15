@@ -9,16 +9,26 @@ import {
   type Lead,
 } from "@/lib/leads";
 import { getProperty } from "@/data/properties";
-import { recordEnquiry } from "@/lib/users";
+import { findByEmail, recordEnquiry } from "@/lib/users";
+import { istIso, newVisit, visitTimeError, whenText } from "@/lib/visits";
 import { checkCode, newCode } from "@/lib/otp";
 import { checkEmail, checkPhone, formatPhone } from "@/lib/verify";
 
-type Field = "name" | "email" | "phone" | "address" | "message" | "viewing";
+type Field =
+  | "name"
+  | "email"
+  | "phone"
+  | "address"
+  | "message"
+  | "viewing"
+  | "visitAt";
 
 export type LeadState = {
   ok: boolean;
   message: string;
-  errors?: Partial<Record<"name" | "email" | "phone" | "code", string>>;
+  errors?: Partial<
+    Record<"name" | "email" | "phone" | "code" | "visitAt", string>
+  >;
   /** Set while the visitor still has to type the code we emailed them. */
   step?: "code";
   token?: string;
@@ -61,19 +71,28 @@ export async function sendLead(
   if (emailError) errors.email = emailError;
   const phoneError = checkPhone(lead.phone);
   if (phoneError) errors.phone = phoneError;
+  const wantVisit =
+    lead.topic === "viewing" && lead.viewing !== "Call me back" && get("visitAt");
+  const visitIso = wantVisit ? istIso(get("visitAt")) : "";
+  if (wantVisit) {
+    const bad = visitTimeError(visitIso);
+    if (bad) errors.visitAt = bad;
+  }
   if (Object.keys(errors).length) {
     const { name, email, phone, address, message, viewing } = lead;
+  const visitAt = get("visitAt");
     return {
       ok: false,
       message: "Please fix the highlighted fields.",
       errors,
-      values: { name, email, phone, address, message, viewing },
+      values: { name, email, phone, address, message, viewing, visitAt },
     };
   }
 
   lead.phone = formatPhone(lead.phone);
   const { name, email, phone, address, message, viewing } = lead;
-  const values = { name, email, phone, address, message, viewing };
+  const visitAt = get("visitAt");
+  const values = { name, email, phone, address, message, viewing, visitAt };
 
   // Prove the email is theirs: we email a 6-digit code and they type it in.
   if (canEmail()) {
@@ -123,6 +142,9 @@ export async function sendLead(
     }
   }
 
+  const note = lead.message;
+  if (visitIso)
+    lead.message = `Preferred time: ${whenText(visitIso)}${note ? `\n${note}` : ""}`;
   const { ok, confirmed, whatsapp } = await deliverLead(lead);
   if (ok && lead.email)
     await recordEnquiry(lead.email, {
@@ -135,12 +157,33 @@ export async function sendLead(
     }).catch((e) => console.error("[account] could not save enquiry:", e));
   if (!ok) {
     const { name, email, phone, address, message, viewing } = lead;
+  const visitAt = get("visitAt");
     return {
       ok: false,
       message:
         "Sorry, we couldn't send that just now. Please try again, or call or WhatsApp us.",
-      values: { name, email, phone, address, message, viewing },
+      values: { name, email, phone, address, message, viewing, visitAt },
     };
+  }
+
+  // A visit with a date: keep it in the customer's account (if they have one) and in the CRM.
+  let booked = false;
+  if (ok && visitIso && lead.property) {
+    const u = await findByEmail(lead.email);
+    if (u?.verified) {
+      await newVisit({
+        uid: u.id,
+        name: lead.name,
+        email: u.email,
+        phone: lead.phone,
+        home: lead.property,
+        mode: lead.viewing || "Site visit",
+        at: visitIso,
+        note,
+        by: lead.name,
+      }).catch((e) => console.error("[visits] could not save visit:", e));
+      booked = true;
+    }
   }
 
   const thanks =
@@ -157,5 +200,8 @@ export async function sendLead(
           : whatsapp
             ? `${thanks} We've sent you a confirmation on WhatsApp.`
             : thanks,
+    ...(booked && {
+      message: `${thanks} Your visit request is in your account under “My visits and bookings”, where you can change its time.`,
+    }),
   };
 }

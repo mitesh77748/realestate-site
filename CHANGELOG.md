@@ -3,6 +3,23 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.28.0] – 2026-12-15 · Visits, booking progress and employee logins
+
+### For customers
+- New page **My visits and bookings** (from the account page): every site visit with its status (requested, confirmed, visited, cancelled) and full history, plus a step-by-step tracker for a home they are booking.
+- Customers can book a site visit (saved homes listed first), change its time or cancel it themselves. Times must be 2 hours to 90 days ahead, 10:00–19:00 India time.
+- The "Book a site visit" enquiry form now asks for a preferred time; logged-in customers see the visit on their page straight away.
+- Every change by the team or in the CRM shows on the page and is emailed to the customer.
+
+### For employees
+- New role **Employee**: an admin picks it in the accounts table (Role column). The person needs an account first and gets a notice with a link to the team workspace.
+- New **Team workspace** at `/staff`: confirm, reschedule, mark visited or cancel site visits, add notes, start a booking and move it step by step (token, agreement, loan, registration, keys; rent has its own steps), and add new projects.
+
+### Auto Appy CRM link
+- New Autoappy workflow "Website ↔ CRM site visits". A new visit creates a CRM lead and a Meeting at the right time; changes on the website reschedule, complete or cancel that Meeting.
+- Changes made in the CRM (new time, done, cancelled) come back to the website when the customer or team opens their page, and through the new "Site visits" job. The scheduler should call `/api/cron?job=visits` every 15 minutes.
+- Set `CRM_SYNC_URL` to the workflow's webhook address to turn the link on.
+
 ## [0.27.0] – 2026-12-15 · Saved-home reminders
 
 - Like a shop's "you left something in your basket" email: members who save a home but don't enquire get a friendly reminder, sent through the Autoappy workflow (its own Gmail step, kind "saved").
