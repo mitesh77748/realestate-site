@@ -10,6 +10,7 @@ import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
 import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
+import { SSAARenderPass } from "three/addons/postprocessing/SSAARenderPass.js";
 import {
   ArrowDown,
   ArrowLeft,
@@ -23,6 +24,11 @@ import {
   Minimize2,
   RotateCcw,
   RotateCw,
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  X,
 } from "lucide-react";
 import { LEVEL_HEIGHT, WALL_THICKNESS, isOutdoor, roomLevel } from "@/lib/plan-geometry";
 import type { FloorPlan, LandPlot } from "@/lib/types";
@@ -42,6 +48,18 @@ type Api = {
   press: (axis: "f" | "s" | "t", value: number) => void;
   reset: () => void;
   setFurnishing: (f: FurnishLevel) => void;
+  /** Renders a photo-style picture of every room, one at a time. */
+  photos: (onPhoto: (p: RoomPhoto, done: number, total: number) => void) => Promise<void>;
+};
+
+type RoomPhoto = {
+  id: string;
+  name: string;
+  /** The 3D render. */
+  url: string;
+  /** The photo-real version from the AI image model, once made. */
+  real?: string;
+  ai?: "making" | "done" | "off" | "failed" | "limit";
 };
 
 const EYE = 1.6;
@@ -167,7 +185,10 @@ export default function HomeTour3D({
   land,
   title,
   style,
+  photoOf,
 }: {
+  /** Which listing this is, so its room photos can be made photo-real on the server. */
+  photoOf?: { kind: "property" | "owner"; id: string };
   plan?: FloorPlan;
   land?: LandPlot;
   title: string;
@@ -185,6 +206,11 @@ export default function HomeTour3D({
   const [fullscreen, setFullscreen] = useState(false);
   const [roomsOpen, setRoomsOpen] = useState<boolean | null>(null);
   const [furnish, setFurnish] = useState<FurnishLevel | undefined>(style?.furnishing);
+  // Room photos: made once per furnishing level, kept while the page is open.
+  const [shots, setShots] = useState<{ key: string; list: RoomPhoto[]; total: number; busy: boolean } | null>(null);
+  const [gallery, setGallery] = useState(false);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const [showRender, setShowRender] = useState(false);
 
   const levelNames = useMemo(() => plan?.levels ?? ["Plot"], [plan]);
   const rooms = useMemo(
@@ -406,6 +432,111 @@ export default function HomeTour3D({
       applyVisibility();
     };
 
+    // ---------- Room photos ----------
+    // A still from a corner of each room, the way an estate photographer shoots it: camera at
+    // chest height, level (so walls stay upright), wide lens, ceiling lights on, supersampled
+    // and with ambient occlusion. Rendered at 1500 × 1000 and handed back as a JPEG.
+    let capturing = false;
+    const PHOTO_W = 1500;
+    const PHOTO_H = 1000;
+    const photoView = (r: TourScene["rooms"][number], cam: THREE.PerspectiveCamera) => {
+      const { walls, boxes } = tour.colliders[r.level] ?? { walls: [], boxes: [] };
+      const y = levelY(r.level);
+      const inRoom = boxes.filter(
+        (b) => b.maxX > r.cx - r.w / 2 && b.minX < r.cx + r.w / 2 && b.maxZ > r.cz - r.d / 2 && b.minZ < r.cz + r.d / 2,
+      );
+      const inset = Math.min(0.45, r.w / 4, r.d / 4);
+      let best: { x: number; z: number; sx: number; sz: number; score: number } | null = null;
+      for (const sx of [-1, 1])
+        for (const sz of [-1, 1]) {
+          const x = r.cx + sx * (r.w / 2 - inset);
+          const z = r.cz + sz * (r.d / 2 - inset);
+          const [px, pz, ok] = resolve(x, z, walls, boxes);
+          if (!ok || Math.hypot(px - x, pz - z) > 0.45) continue;
+          // look at the most furniture from the furthest away
+          const score = inRoom.reduce((sum, b) => {
+            const bx = (b.minX + b.maxX) / 2;
+            const bz = (b.minZ + b.maxZ) / 2;
+            return sum + (b.maxX - b.minX) * (b.maxZ - b.minZ) * Math.hypot(bx - px, bz - pz);
+          }, 0.01);
+          if (!best || score > best.score) best = { x: px, z: pz, sx, sz, score };
+        }
+      const small = Math.min(r.w, r.d) < 2.2;
+      cam.fov = small ? 72 : 62;
+      cam.aspect = PHOTO_W / PHOTO_H;
+      cam.near = 0.05;
+      cam.far = 2000;
+      cam.updateProjectionMatrix();
+      const h = y + (small ? 1.45 : 1.3);
+      if (best) {
+        cam.position.set(best.x, h, best.z);
+        // aim past the middle toward the opposite corner, level
+        const tx = r.cx - best.sx * r.w * 0.2;
+        const tz = r.cz - best.sz * r.d * 0.2;
+        cam.lookAt(tx, h, tz);
+      } else {
+        const along = r.w >= r.d;
+        cam.position.set(along ? r.cx - r.w / 2 + 0.3 : r.cx, h, along ? r.cz : r.cz + r.d / 2 - 0.3);
+        cam.lookAt(r.cx, h, r.cz);
+      }
+    };
+    const photos: Api["photos"] = async (onPhoto) => {
+      const list = tour.rooms.filter((r) => r.w * r.d >= 2.5);
+      const cam = new THREE.PerspectiveCamera();
+      const pc = new EffectComposer(renderer);
+      const ssaa = new SSAARenderPass(scene, cam);
+      ssaa.sampleLevel = 3; // 8 jittered samples: clean edges, no shimmer
+      pc.addPass(ssaa);
+      const gtao = new GTAOPass(scene, cam, PHOTO_W, PHOTO_H);
+      gtao.updateGtaoMaterial({ radius: 0.7, distanceExponent: 1.5, thickness: 1, scale: 1.25 });
+      pc.addPass(gtao);
+      pc.addPass(new OutputPass());
+      const fill = new THREE.PointLight("#fff4e2", 7, 0, 2);
+      scene.add(fill);
+      const out = document.createElement("canvas");
+      out.width = PHOTO_W;
+      out.height = PHOTO_H;
+      const ctx = out.getContext("2d")!;
+      const saved = { ratio: renderer.getPixelRatio(), exposure: renderer.toneMappingExposure };
+      capturing = true;
+      try {
+        renderer.setPixelRatio(1);
+        renderer.setSize(PHOTO_W, PHOTO_H, false);
+        pc.setSize(PHOTO_W, PHOTO_H);
+        renderer.toneMappingExposure = 1.05;
+        hemi.intensity = 1.0;
+        sun.intensity = 2.3;
+        scene.environmentIntensity = 0.9;
+        if (tour.outside) tour.outside.visible = true;
+        for (let i = 0; i < list.length; i++) {
+          const r = list[i];
+          tour.levelGroups.forEach((g, l) => (g.visible = l === r.level));
+          tour.ceilingGroups.forEach((g, l) => (g.visible = l === r.level));
+          tour.labels.forEach((l) => (l.obj.visible = false));
+          photoView(r, cam);
+          // ceiling light in the middle of the room (outdoors: none)
+          fill.visible = !rooms.find((x) => x.id === r.id)?.outdoor;
+          fill.position.set(r.cx, levelY(r.level) + 2.55, r.cz);
+          pc.render();
+          ctx.drawImage(renderer.domElement, 0, 0, PHOTO_W, PHOTO_H);
+          onPhoto({ id: r.id, name: r.name, url: out.toDataURL("image/jpeg", 0.9) }, i + 1, list.length);
+          await new Promise((res) => setTimeout(res, 0)); // let the page update between photos
+        }
+      } finally {
+        scene.remove(fill);
+        fill.dispose();
+        pc.dispose();
+        gtao.dispose();
+        ssaa.dispose();
+        renderer.setPixelRatio(saved.ratio);
+        renderer.toneMappingExposure = saved.exposure;
+        renderer.setSize(width(), height());
+        composer.setSize(width(), height());
+        capturing = false;
+        applyVisibility();
+      }
+    };
+
     const reset = () => {
       level = 0;
       place(tour.start[0], tour.start[1]);
@@ -423,6 +554,7 @@ export default function HomeTour3D({
         pad[axis] = value;
       },
       reset,
+      photos,
       setFurnishing: (f) => {
         tour.refurnish?.(f);
         if (mode === "walk") place(walk.x, walk.z); // step out of any new furniture
@@ -494,6 +626,7 @@ export default function HomeTour3D({
     let roomCheck = 0;
     renderer.setAnimationLoop(() => {
       const dt = Math.min(clock.getDelta(), 0.1);
+      if (capturing) return;
 
       if (mode === "walk") {
         const k = (...names: string[]) => (names.some((n) => keys.has(n)) ? 1 : 0);
@@ -606,6 +739,60 @@ export default function HomeTour3D({
   }, [fullscreen]);
 
   const api = () => apiRef.current;
+  const shotKey = furnish ?? "as-built";
+  const openPhotos = async () => {
+    setGallery(true);
+    setViewing(null);
+    if (shots && shots.key === shotKey) return;
+    const key = shotKey;
+    const list: RoomPhoto[] = [];
+    setShots({ key, list: [], total: 0, busy: true });
+    await api()?.photos((p, done, total) => {
+      list.push({ ...p, ai: photoOf && furnish ? "making" : undefined });
+      setShots({ key, list: [...list], total, busy: done < total });
+    });
+    setShots((s) => (s ? { ...s, busy: false } : s));
+    if (!photoOf || !furnish) return;
+    // Photo-real versions: two at a time; rooms made before come back at once from the cache.
+    const update = (id: string, patch: Partial<RoomPhoto>) =>
+      setShots((s) => (s && s.key === key ? { ...s, list: s.list.map((x) => (x.id === id ? { ...x, ...patch } : x)) } : s));
+    let next = 0;
+    let off = false;
+    const worker = async () => {
+      while (next < list.length) {
+        const p = list[next++];
+        if (off) {
+          update(p.id, { ai: "off" });
+          continue;
+        }
+        const form = new FormData();
+        form.append("kind", photoOf.kind);
+        form.append("id", photoOf.id);
+        form.append("room", p.id);
+        form.append("furnish", furnish);
+        form.append("render", await (await fetch(p.url)).blob(), "render.jpg");
+        const res = await fetch("/api/room-photos", { method: "POST", body: form }).catch(() => null);
+        const body = (await res?.json().catch(() => null)) as { url?: string; error?: string } | null;
+        if (body?.url) update(p.id, { real: body.url, ai: "done" });
+        else if (body?.error === "not-configured") {
+          off = true;
+          update(p.id, { ai: "off" });
+        } else update(p.id, { ai: body?.error === "limit" ? "limit" : "failed" });
+      }
+    };
+    await Promise.all([worker(), worker()]);
+  };
+  useEffect(() => {
+    if (viewing === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      const n = shots?.list.length ?? 0;
+      if (e.key === "ArrowRight") setViewing((v) => (v === null ? v : (v + 1) % n));
+      if (e.key === "ArrowLeft") setViewing((v) => (v === null ? v : (v - 1 + n) % n));
+      if (e.key === "Escape") setViewing(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [viewing, shots]);
   const levelRooms = rooms.filter((r) => r.level === level);
   const modeButtons: { id: Mode; label: string; icon: React.ElementType }[] = [
     { id: "dollhouse", label: "Dollhouse", icon: Box },
@@ -688,6 +875,17 @@ export default function HomeTour3D({
                 </button>
               ))}
             </div>
+          )}
+          {plan && ready && (
+            <button
+              type="button"
+              onClick={openPhotos}
+              disabled={shots?.busy}
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-gold px-3 text-xs font-semibold text-white shadow-card disabled:opacity-70"
+            >
+              <Camera className="size-4" />
+              <span className="hidden sm:inline">Room photos</span>
+            </button>
           )}
           {rooms.length > 0 && (
             <button
@@ -791,6 +989,129 @@ export default function HomeTour3D({
           ))}
         </div>
       </div>
+
+      {/* Room photos */}
+      {gallery && shots && (
+        <div className="absolute inset-0 z-20 flex flex-col bg-ink text-white">
+          <div className="flex items-center justify-between gap-3 px-4 pt-3 pb-2">
+            <div>
+              <p className="text-sm font-semibold">Room photos · {title}</p>
+              <p className="text-[11px] text-white/60">
+                Rendered from this home&apos;s own layout
+                {furnish ? ` · ${furnishLabels[furnish].toLowerCase()}` : ""}
+                {furnish && style && furnish !== style.furnishing ? ` (preview; offered ${furnishLabels[style.furnishing].toLowerCase()})` : ""}
+                {" "}· {shots.list.some((p) => p.real) ? "AI visualisations of the listed rooms, not photographs of the actual home" : "computer-generated, not a photograph"}
+              </p>
+              {shots.list.some((p) => p.ai === "off") && (
+                <p className="text-[11px] text-gold">Photo-real versions are not switched on for this site yet; showing the 3D renders.</p>
+              )}
+              {shots.list.some((p) => p.ai === "failed" || p.ai === "limit") && (
+                <p className="text-[11px] text-gold">Some rooms could not be made photo-real just now; showing the 3D render for those. Try again later.</p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => (viewing === null ? setGallery(false) : setViewing(null))}
+              className="grid size-9 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/20"
+              aria-label={viewing === null ? "Close room photos" : "Back to all photos"}
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+          {viewing === null ? (
+            <div className="grid flex-1 auto-rows-min grid-cols-2 gap-3 overflow-y-auto px-4 pb-4 sm:grid-cols-3 lg:grid-cols-4">
+              {shots.list.map((p, i) => (
+                <button key={p.id} type="button" onClick={() => setViewing(i)} className="group text-left">
+                  <span className="relative block overflow-hidden rounded-xl bg-white/5">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={p.real ?? p.url} alt={`${p.name}, ${p.real ? "photo-real visualisation" : "rendered"}`} className="aspect-[3/2] w-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                    {p.ai === "making" && (
+                      <span className="absolute inset-x-2 bottom-2 flex items-center gap-1.5 rounded-full bg-ink/80 px-2.5 py-1 text-[10px] font-semibold">
+                        <span className="size-3 animate-spin rounded-full border-2 border-gold/30 border-t-gold" />
+                        Making it photo-real… (about a minute)
+                      </span>
+                    )}
+                  </span>
+                  <span className="mt-1.5 flex items-center gap-1.5 text-xs font-medium">
+                    {p.name}
+                    {p.real && <span className="rounded-full bg-gold px-1.5 py-0.5 text-[9px] font-bold uppercase">AI photo</span>}
+                  </span>
+                </button>
+              ))}
+              {shots.busy &&
+                Array.from({ length: Math.max(1, shots.total - shots.list.length) }).map((_, i) => (
+                  <div key={i}>
+                    <div className="grid aspect-[3/2] place-items-center rounded-xl bg-white/5 text-[11px] text-white/60">
+                      {i === 0 ? (
+                        <span className="flex flex-col items-center gap-2">
+                          <span className="size-6 animate-spin rounded-full border-2 border-gold/30 border-t-gold" />
+                          Developing photo {shots.list.length + 1}
+                          {shots.total ? ` of ${shots.total}` : ""}…
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+            </div>
+          ) : (
+            <div className="relative flex flex-1 items-center justify-center px-4 pb-4">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={showRender ? shots.list[viewing].url : (shots.list[viewing].real ?? shots.list[viewing].url)}
+                alt={`${shots.list[viewing].name}, ${shots.list[viewing].real && !showRender ? "photo-real visualisation" : "rendered"}`}
+                className="max-h-full max-w-full rounded-xl object-contain"
+              />
+              {shots.list[viewing].real && (
+                <button
+                  type="button"
+                  onClick={() => setShowRender((v) => !v)}
+                  className="absolute top-12 right-6 rounded-full bg-white/15 px-3 py-1.5 text-[11px] font-semibold hover:bg-white/25"
+                >
+                  {showRender ? "Show AI photo" : "Compare with 3D render"}
+                </button>
+              )}
+              <span className="absolute top-2 left-6 rounded-full bg-ink/80 px-3 py-1.5 text-xs font-semibold">
+                {shots.list[viewing].name} · {viewing + 1} / {shots.list.length}
+              </span>
+              <a
+                href={showRender ? shots.list[viewing].url : (shots.list[viewing].real ?? shots.list[viewing].url)}
+                download={`${title} - ${shots.list[viewing].name}.jpg`}
+                className="absolute top-2 right-6 inline-flex items-center gap-1.5 rounded-full bg-white/90 px-3 py-1.5 text-xs font-semibold text-ink"
+              >
+                <Download className="size-3.5" /> Save
+              </a>
+              <button
+                type="button"
+                onClick={() => setViewing((viewing - 1 + shots.list.length) % shots.list.length)}
+                className="absolute left-6 grid size-10 place-items-center rounded-full bg-white/90 text-ink"
+                aria-label="Previous photo"
+              >
+                <ChevronLeft className="size-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewing((viewing + 1) % shots.list.length)}
+                className="absolute right-6 grid size-10 place-items-center rounded-full bg-white/90 text-ink"
+                aria-label="Next photo"
+              >
+                <ChevronRight className="size-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setGallery(false);
+                  setViewing(null);
+                  api()?.setMode("walk");
+                  api()?.goToRoom(shots.list[viewing].id);
+                }}
+                className="absolute bottom-6 rounded-full bg-gold px-4 py-2 text-xs font-semibold"
+              >
+                Walk into this room in 3D
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

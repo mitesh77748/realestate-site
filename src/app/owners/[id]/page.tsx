@@ -154,6 +154,7 @@ async function Listing({ params }: Pick<PageProps<"/owners/[id]">, "params">) {
                 title={l.title}
                 poster={l.photos[0] ? photoUrl(l.photos[0]) : ""}
                 style={style}
+                photoOf={{ kind: "owner", id: l.id }}
               />
             </section>
           )}

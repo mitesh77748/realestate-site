@@ -3,6 +3,15 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.30.0] – 2026-12-15 · Room photos, made photo-real by AI
+
+- New **Room photos** button in every home's 3D tour. It takes a picture of each room the way an estate photographer would: from a corner, at chest height, with a wide lens and straight walls. It uses the home's own layout, furnishing (or the level being previewed), flooring and window view.
+- With an AI image model switched on, each picture is turned into a realistic photo. The layout, camera and furniture stay the same. Each room also gets the matching photo from the listing itself (its living room, kitchen, bedroom or bathroom photo) as a reference for colours, materials and finish, so every property looks like itself.
+- Gallery with a full-size view, Save, "Compare with 3D render" and "Walk into this room in 3D". The photos are labelled as AI visualisations, not photographs of the actual home.
+- Each photo is made once and kept (`.data/room-photos/`). A spending guard caps new photos per day for the site and per visitor.
+- Works for owner listings too, using the owner's own photos as the reference.
+- Setup: put `OPENAI_API_KEY` in `.env.local` (see `.env.example`). Without it the gallery shows the 3D renders and says photo-real versions are not switched on yet.
+
 ## [0.29.0] – 2026-12-15 · A realistic 3D tour for every home
 
 ### Each home gets its own tour
