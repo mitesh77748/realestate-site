@@ -17,6 +17,7 @@ export function CompareButton({
   const [full, setFull] = useState(false);
   return (
     <button
+      data-gate="click"
       type="button"
       onClick={(e) => {
         e.preventDefault();

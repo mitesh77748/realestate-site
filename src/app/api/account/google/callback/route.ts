@@ -11,6 +11,8 @@ export async function GET(request: Request) {
   const jar = await cookies();
   const state = jar.get("aurelia_google_state")?.value;
   jar.delete("aurelia_google_state");
+  const nextPath = jar.get("aurelia_google_next")?.value ?? "";
+  jar.delete("aurelia_google_next");
   if (!state || params.get("state") !== state || !params.get("code"))
     return back("google-failed");
 
@@ -76,5 +78,11 @@ export async function GET(request: Request) {
     return u;
   });
   await startSession(user);
-  return NextResponse.redirect(new URL("/account", request.url));
+  const target =
+    nextPath.startsWith("/") &&
+    !nextPath.startsWith("//") &&
+    !nextPath.includes("\\")
+      ? nextPath
+      : "/account";
+  return NextResponse.redirect(new URL(target, request.url));
 }

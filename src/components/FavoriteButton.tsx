@@ -13,6 +13,7 @@ export function FavoriteButton({
   const saved = useSaved().includes(slug);
   return (
     <button
+      data-gate="click"
       type="button"
       onClick={(e) => {
         e.preventDefault();

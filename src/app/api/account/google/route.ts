@@ -21,6 +21,16 @@ export async function GET(request: Request) {
     path: "/",
     maxAge: 600,
   });
+  // Only paths on this site, never another address.
+  const next = new URL(request.url).searchParams.get("next") ?? "";
+  if (next.startsWith("/") && !next.startsWith("//") && !next.includes("\\"))
+    (await cookies()).set("aurelia_google_next", next.slice(0, 300), {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/",
+      maxAge: 600,
+    });
   const url = new URL("https://accounts.google.com/o/oauth2/v2/auth");
   url.search = new URLSearchParams({
     client_id: id,

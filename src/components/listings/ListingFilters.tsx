@@ -36,7 +36,7 @@ export function ListingFilters({ filters, view, count }: Props) {
   const activeCount = [filters.type, filters.minPrice, filters.maxPrice, filters.beds, filters.baths, filters.status, filters.tour].filter(Boolean).length;
 
   return (
-    <div className={`transition-opacity ${pending ? "opacity-60" : ""}`}>
+    <div data-gate="filters" className={`transition-opacity ${pending ? "opacity-60" : ""}`}>
       {/* Main bar */}
       <div className="card flex flex-col gap-3 p-3 lg:flex-row lg:items-center">
         <div className="flex shrink-0 rounded-full bg-cream p-1 text-sm font-semibold">

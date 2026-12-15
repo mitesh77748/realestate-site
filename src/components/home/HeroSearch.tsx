@@ -63,6 +63,7 @@ export function HeroSearch({ areaNames }: { areaNames: string[] }) {
         ))}
       </div>
       <form
+        data-gate="search"
         onSubmit={submit}
         className="grid gap-3 rounded-2xl rounded-tl-none bg-white p-3 shadow-lift sm:grid-cols-2 lg:grid-cols-[0.9fr_1.5fr_1fr_1fr_0.8fr_auto]"
       >

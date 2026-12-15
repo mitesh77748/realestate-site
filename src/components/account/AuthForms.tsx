@@ -13,7 +13,17 @@ const googleErrors: Record<string, string> = {
 };
 
 /** Log in, sign up, the emailed code step and password reset, on one page. */
-export function AuthForms({ error }: { error?: string }) {
+export function AuthForms({
+  error,
+  next,
+  onDone,
+}: {
+  error?: string;
+  /** Where to go after Google sign-in (the popup passes the page the visitor wanted). */
+  next?: string;
+  /** Called once logged in; without it the page moves on to the account page. */
+  onDone?: () => void;
+}) {
   const router = useRouter();
   const { user, google } = useAccount();
   const [mode, setMode] = useState<Mode>("login");
@@ -25,8 +35,10 @@ export function AuthForms({ error }: { error?: string }) {
   const [email, setEmail] = useState("");
 
   useEffect(() => {
-    if (user) router.replace("/account");
-  }, [user, router]);
+    if (!user) return;
+    if (onDone) onDone();
+    else router.replace("/account");
+  }, [user, router, onDone]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -209,8 +221,15 @@ export function AuthForms({ error }: { error?: string }) {
             or
             <span className="h-px flex-1 bg-line" />
           </div>
-          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- API route, needs a full browser request */}
-          <a href="/api/account/google" className="btn btn-outline w-full">
+          {/* A plain link on purpose: the Google route needs a full browser request. */}
+          <a
+            href={
+              next
+                ? `/api/account/google?next=${encodeURIComponent(next)}`
+                : "/api/account/google"
+            }
+            className="btn btn-outline w-full"
+          >
             <svg viewBox="0 0 24 24" className="size-4" aria-hidden>
               <path
                 fill="#4285F4"

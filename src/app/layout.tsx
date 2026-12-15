@@ -4,6 +4,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { JsonLd } from "@/components/JsonLd";
 import { AccountSync } from "@/components/AccountSync";
+import { LoginGate } from "@/components/LoginGate";
 import { site } from "@/lib/site";
 import "./globals.css";
 
@@ -60,6 +61,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Footer />
         <JsonLd data={orgJsonLd} />
         <AccountSync />
+        <LoginGate />
       </body>
     </html>
   );

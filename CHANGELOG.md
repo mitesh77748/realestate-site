@@ -3,6 +3,14 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.26.0] – 2026-12-15 · Login popup
+
+- When a visitor who isn't logged in searches, changes a filter, opens a property, project or website listing, or taps save / compare, a popup asks them to log in or create a free account (email and password, or Google).
+- After they log in, what they were doing carries on: the search runs, the property opens, the home is saved.
+- Closing the popup (×, Esc or clicking outside) keeps them on the same page.
+- Opening a property page directly (from Google or a shared link) still works without logging in, so search engines can list every home.
+- Google sign-in returns to the page the visitor wanted instead of the account page.
+
 ## [0.25.0] – 2026-12-15 · New projects, alerts, offers and applications
 
 New projects from the team dashboard, automatic new-home alerts, and the rest of the account features.
