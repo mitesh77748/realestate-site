@@ -28,6 +28,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     page("/home-loan", 0.5),
     page("/valuation", 0.6),
     page("/areas", 0.6),
+    page("/owners", 0.6),
     ...areas.map((a) => page(`/areas/${a.slug}`, 0.5)),
     page("/contact", 0.5),
   ];

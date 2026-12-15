@@ -22,6 +22,8 @@ const columns = [
       { href: "/valuation", label: "Instant valuation" },
       { href: "/areas", label: "Locality guides" },
       { href: "/compare", label: "Compare homes" },
+      { href: "/owners", label: "Listed by owners" },
+      { href: "/account/listings", label: "Post your property" },
       { href: "/home-loan", label: "Home loan EMI calculator" },
       { href: "/agents", label: "Find an advisor" },
       { href: "/contact", label: "Contact us" },

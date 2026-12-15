@@ -3,7 +3,21 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
-## [0.23.0] – 2026-12-12 · Accounts (from Lantern Homes)
+## [0.24.0] – 2026-12-15 · Sell & manage (from Lantern Homes)
+
+### Added
+- My listings at `/account/listings`: owners post a flat, house, plot or shop for free, with up to 8 photos (JPG, PNG or WebP, 6 MB each), edit it, send it for review, mark it sold/let, or delete it.
+- "Write it for me": writes a title and description from the details entered, using templates and our locality facts (no outside AI service).
+- Listed by owners at `/owners` and `/owners/[id]`: live owner listings with a photo gallery, key facts and a "Book a visit" form.
+- Team dashboard at `/admin`: numbers at a glance, review queue (approve or send back with a note), owner listings (take down), accounts and enquiries, CSV export of listings, accounts and enquiries, CSV import of listings.
+- Links from the Sell page, account page and footer.
+
+### Security
+- Owners can only change their own listings; the dashboard is for team accounts only (ADMIN_EMAILS, or the LEAD_EMAIL_TO addresses).
+- Photos are checked by their real file type; links and code are refused in listing text; spreadsheet formulas in CSV cells are neutralised.
+- Listings are kept in `.data/` (not in git). Use a database and photo storage (S3, R2, Cloudinary) before running on more than one server.
+
+ – 2026-12-12 · Accounts (from Lantern Homes)
 
 ### Added
 - Accounts at `/account/login` and `/account`: sign up with name, email, optional mobile and password; the email is confirmed with a 6-digit code (sent through Autoappy, or printed in the server log when Autoappy is off).

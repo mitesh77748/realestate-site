@@ -80,9 +80,14 @@ export default function SellPage() {
         crumbs={[{ label: "Sell" }]}
         text="Flats, villas, plots, offices and shops in Mumbai, Bengaluru, Pune, Gurugram, Hyderabad, Noida and Chennai."
       >
-        <Link href="/valuation" className="btn btn-gold mt-6">
-          Get an instant valuation
-        </Link>
+        <div className="mt-6 flex flex-wrap gap-3">
+          <Link href="/valuation" className="btn btn-gold">
+            Get an instant valuation
+          </Link>
+          <Link href="/account/listings" className="btn btn-outline">
+            Post it yourself, free
+          </Link>
+        </div>
       </PageHeader>
 
       <div className="container-x grid gap-12 py-12 lg:grid-cols-[minmax(0,1fr)_420px]">

@@ -1,0 +1,88 @@
+import type { PropertyType, Purpose } from "@/lib/types";
+
+/** A home posted by its owner from the website. Reviewed by the team before it goes live. */
+export type OwnerListing = {
+  id: string;
+  owner: string;
+  ownerName: string;
+  status: "draft" | "pending" | "live" | "rejected" | "closed";
+  /** Why it was sent back (shown to the owner). */
+  note?: string;
+  title: string;
+  purpose: Purpose;
+  type: PropertyType;
+  area: string;
+  address: string;
+  price: number;
+  beds: number;
+  baths: number;
+  sqft: number;
+  floor: string;
+  facing: string;
+  furnishing: string;
+  possession: string;
+  description: string;
+  photos: string[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const FURNISHING = ["Unfurnished", "Semi-furnished", "Fully furnished"];
+export const FACING = [
+  "East",
+  "North",
+  "North-East",
+  "West",
+  "South",
+  "North-West",
+  "South-East",
+  "South-West",
+];
+export const POSSESSION = [
+  "Ready to move",
+  "Within 6 months",
+  "Within 1 year",
+  "Under construction",
+];
+export const MAX_PHOTOS = 8;
+
+export const photoUrl = (name: string) => `/api/uploads/${name}`;
+
+export const statusText: Record<OwnerListing["status"], string> = {
+  draft: "Draft",
+  pending: "In review",
+  live: "Live",
+  rejected: "Needs changes",
+  closed: "Closed",
+};
+
+/** Columns for CSV import and export, in order. */
+export const CSV_COLUMNS = [
+  "id",
+  "status",
+  "title",
+  "purpose",
+  "type",
+  "area",
+  "address",
+  "price",
+  "beds",
+  "baths",
+  "sqft",
+  "floor",
+  "facing",
+  "furnishing",
+  "possession",
+  "description",
+  "ownerName",
+  "createdAt",
+] as const;
+
+/** "Building, Locality, City" without repeating a name the owner already typed in the address. */
+export function placeLine(address: string, ...names: (string | undefined)[]) {
+  const parts = [address.trim()];
+  for (const n of names)
+    if (n && !parts.join(" ").toLowerCase().includes(n.toLowerCase()))
+      parts.push(n);
+  return parts.filter(Boolean).join(", ");
+}

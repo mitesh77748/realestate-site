@@ -4,8 +4,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
+  Building2,
   Download,
   Heart,
+  LayoutDashboard,
   LineChart,
   LogOut,
   MessageSquare,
@@ -147,6 +149,27 @@ export function AccountDashboard() {
           <p className="mt-3 text-xs text-muted">
             Saved on any device where you&apos;re logged in.
           </p>
+        </Section>
+
+        <Section title="Sell or rent out" icon={Building2}>
+          <p className="text-sm text-muted">
+            Post your flat, house, plot or shop for free. Our team checks it and
+            brings you buyers or tenants.
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href="/account/listings" className="btn btn-primary">
+              My listings
+            </Link>
+            <Link href="/valuation" className="btn btn-outline">
+              What is my home worth?
+            </Link>
+            {user.role === "admin" && (
+              <Link href="/admin" className="btn btn-outline">
+                <LayoutDashboard className="size-4" />
+                Team dashboard
+              </Link>
+            )}
+          </div>
         </Section>
 
         <Section title="Your enquiries" icon={MessageSquare}>

@@ -147,6 +147,19 @@ export function newUser(
   };
 }
 
+/**
+ * Team members: role "admin", or a confirmed account whose email is in ADMIN_EMAILS
+ * (comma-separated). When ADMIN_EMAILS is empty, the team inbox addresses in LEAD_EMAIL_TO count.
+ */
+export function isAdmin(u: Pick<User, "email" | "role" | "verified">) {
+  if (!u.verified) return false;
+  const list = (process.env.ADMIN_EMAILS || process.env.LEAD_EMAIL_TO || "")
+    .split(",")
+    .map((e) => e.trim().toLowerCase())
+    .filter(Boolean);
+  return u.role === "admin" || list.includes(u.email);
+}
+
 /** What the browser may see about a user. */
 export function publicUser(u: User) {
   return {
@@ -155,7 +168,7 @@ export function publicUser(u: User) {
     phone: u.phone,
     verified: u.verified,
     twoStep: u.twoStep,
-    role: u.role,
+    role: isAdmin(u) ? ("admin" as const) : u.role,
     alerts: u.alerts,
     hasPassword: Boolean(u.password),
     google: Boolean(u.google),
