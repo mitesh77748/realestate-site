@@ -3,6 +3,29 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.29.0] – 2026-12-15 · A realistic 3D tour for every home
+
+### Each home gets its own tour
+- Every listing's 3D tour is now built from that home's own details: bedrooms, bathrooms, carpet area, floor, furnishing and the words in its description. No two homes share a model any more, and the old stock 360° photos that every flat and villa used to show are gone (real 360° tours still show when a listing has them).
+- Rooms come from the listing: a 3 BHK with 3 baths gets three bedrooms with attached and common bathrooms; "modular kitchen", "study", "servant's room", "home theatre", "walk-in", "private lift", "plunge pool", "terrace" or "duplex" in the text add those rooms. Villas, row houses and duplexes get two floors with a staircase landing, and the home is scaled to its carpet area.
+- Owner listings (`/owners/…`) now have the same 3D walk-through, built from what the owner filled in.
+
+### Furnished, semi-furnished or empty, as listed
+- **Unfurnished**: bare rooms with the kitchen platform, sink and bathroom fittings only.
+- **Semi-furnished**: adds wardrobes, the modular kitchen (cabinets, hob, chimney), fans or ceiling lights, and split or VRV ACs when the listing mentions them.
+- **Fully furnished**: adds sofas, beds, dining table, desks, appliances and decor.
+- A switch in the tour (Empty / Semi / Furnished) previews the other levels; the listed one is ticked and a note says when you are looking at a preview.
+- Flooring follows the listing (marble, wooden or vitrified tile).
+
+### Location and view
+- Apartments are shown on their real floor of a tower, with the city around them. The balcony side looks out on what the listing describes: the sea and a beach, a lake, a golf course, hills or the city.
+- The property page lists the furnishing, the view and floor, the flooring and the ACs above the tour.
+
+### Looks like a photo, not a cartoon
+- Real daylight: an atmospheric sky with the sun, image-based lighting for soft fill and reflections, neutral (photo-style) colour, and soft contact shadows (ambient occlusion) in the walk-through.
+- Textured materials: plastered walls, wood grain on furniture, woven fabrics, polished marble and stone, metal fittings, and glass towers with lit windows.
+- Furniture no longer stands in front of balcony doors or windows: the TV goes on a solid wall, and a wardrobe moves to the side wall when a window is at the foot of the bed.
+
 ## [0.28.0] – 2026-12-15 · Visits, booking progress and employee logins
 
 ### For customers

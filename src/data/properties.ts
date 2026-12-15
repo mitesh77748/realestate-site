@@ -1,5 +1,6 @@
 import type { Property } from "@/lib/types";
 import { img } from "@/lib/images";
+import { withPlan } from "@/lib/tour-for";
 import {
   apartment1Plan,
   apartment2Plan,
@@ -20,7 +21,7 @@ import {
  * sqft = RERA carpet area; superArea = super built-up area. Prices are in rupees;
  * rent is per month.
  */
-export const properties: Property[] = [
+const listed: Property[] = [
   {
     slug: "seabreeze-worli-4bhk-penthouse",
     title: "Seabreeze Towers – 4 BHK Sky Penthouse",
@@ -669,6 +670,9 @@ export const properties: Property[] = [
     floorPlan: apartment2Plan,
   },
 ];
+
+/** Each home gets a floor plan (and so a 3D tour) that matches its own rooms. */
+export const properties: Property[] = listed.map(withPlan);
 
 export function getProperty(slug: string) {
   return properties.find((p) => p.slug === slug);

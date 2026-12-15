@@ -9,6 +9,7 @@ import {
   isOutdoor,
   planBounds,
   rankSides,
+  roomSides,
   roomDoors,
   roomLevel,
   solidPieces,
@@ -18,7 +19,9 @@ import {
 } from "@/lib/plan-geometry";
 import type { FloorPlan, LandPlot, Room, RoomType } from "@/lib/types";
 import { floorTile, type FloorKind, type Materials } from "./materials";
-import { furnishRoom, tree } from "./furniture";
+import { furnishRoom, tree, type FurnishOpts } from "./furniture";
+import { buildSurroundings } from "./surroundings";
+import type { FurnishLevel, TourStyle } from "@/lib/tour-style";
 
 export type Segment = { x1: number; z1: number; x2: number; z2: number };
 export type Rect = { minX: number; maxX: number; minZ: number; maxZ: number };
@@ -72,6 +75,10 @@ export type TourScene = {
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number; cx: number; cz: number; size: number };
   /** Where walk mode starts: [x, z, yaw]. */
   start: [number, number, number];
+  /** Re-furnishes every room (as listed, empty or fully furnished). */
+  refurnish?: (level: FurnishLevel) => void;
+  /** The neighbourhood outside the windows, when the home has one. */
+  outside?: THREE.Group;
 };
 
 const floorKind: Partial<Record<RoomType, FloorKind>> = {
@@ -175,11 +182,11 @@ function buildRun(run: WallRun, y0: number, group: THREE.Group, m: Materials, wa
 }
 
 /** Furniture placed against the chosen wall (optionally mirrored left-to-right). */
-function placeFurniture(room: Room, side: Side, y0: number, m: Materials, mirror = false) {
+function placeFurniture(room: Room, side: Side, y0: number, m: Materials, opts: FurnishOpts, mirror = false) {
   const rotated = side === "left" || side === "right";
   const W = rotated ? room.d : room.w;
   const D = rotated ? room.w : room.d;
-  const g = furnishRoom(room.type, W, D, m);
+  const g = furnishRoom(room.type, W, D, m, opts);
   g.position.set(room.x + room.w / 2, y0, room.z + room.d / 2);
   g.rotation.y = side === "back" ? 0 : side === "front" ? Math.PI : side === "left" ? Math.PI / 2 : -Math.PI / 2;
   if (mirror) g.scale.x = -1;
@@ -190,11 +197,23 @@ function placeFurniture(room: Room, side: Side, y0: number, m: Materials, mirror
  * Tries each wall (and its mirror image) for the room's furniture and keeps the first
  * layout that leaves every doorway clear, so every room can be walked into.
  */
-function furnishClear(room: Room, ranked: Side[], doors: RoomDoor[], y0: number, m: Materials) {
+const opposite: Record<Side, Side> = { back: "front", front: "back", left: "right", right: "left" };
+
+function furnishClear(room: Room, ranked: Side[], doors: RoomDoor[], y0: number, m: Materials, opts: FurnishOpts, windowSides = new Set<Side>()) {
   let best: { g: THREE.Group; boxes: Rect[]; overlap: number } | null = null;
-  for (const side of ranked) {
+  // Never put the TV, bed head or counter against a wall with a door (or a glass door to the balcony)
+  // when another wall is free.
+  const sideOfDoor = (d: RoomDoor): Side => (d.inZ > 0 ? "back" : d.inZ < 0 ? "front" : d.inX > 0 ? "left" : "right");
+  const withDoor = new Set(doors.map(sideOfDoor));
+  const free = ranked.filter((s) => !withDoor.has(s));
+  const tries: [Side, FurnishOpts][] = [
+    ...free.map((s): [Side, FurnishOpts] => [s, opts]),
+    ...free.map((s): [Side, FurnishOpts] => [s, { ...opts, compact: true }]),
+    ...ranked.filter((s) => withDoor.has(s)).map((s): [Side, FurnishOpts] => [s, opts]),
+  ];
+  for (const [side, o] of tries) {
     for (const mirror of [false, true]) {
-      const g = placeFurniture(room, side, y0, m, mirror);
+      const g = placeFurniture(room, side, y0, m, { ...o, footWindow: windowSides.has(opposite[side]) }, mirror);
       const boxes = solidBoxes(g);
       const overlap = boxes.reduce((sum, b) => sum + doors.reduce((s, d) => s + overlapArea(b, d.clear), 0), 0);
       if (!best || overlap < best.overlap - 1e-6) best = { g, boxes, overlap };
@@ -235,8 +254,11 @@ function railings(room: Room, plan: FloorPlan, y0: number, group: THREE.Group, m
   }
 }
 
-export function buildPlanScene(plan: FloorPlan, m: Materials): TourScene {
+export function buildPlanScene(plan: FloorPlan, m: Materials, style?: TourStyle): TourScene {
   const root = new THREE.Group();
+  const indoorFloor: FloorKind = style?.floor ?? "wood";
+  let opts: FurnishOpts = { level: style?.furnishing ?? "full", ac: style?.ac ?? "none", fans: style?.fans ?? false };
+  const furnished: { room: Room; ranked: Side[]; doors: RoomDoor[]; windows: Set<Side>; y0: number; level: number; g: THREE.Group; boxes: Rect[] }[] = [];
   const all = planBounds(plan);
   const sill = plan.setting === "apartment" ? 0.35 : plan.setting === "commercial" ? 0.6 : 0.9;
   const levelGroups: THREE.Group[] = [];
@@ -257,7 +279,7 @@ export function buildPlanScene(plan: FloorPlan, m: Materials): TourScene {
 
     for (const room of plan.rooms.filter((r) => roomLevel(r) === level)) {
       const outdoor = isOutdoor(room);
-      const kind = floorKind[room.type] ?? "wood";
+      const kind = floorKind[room.type] ?? indoorFloor;
       const cx = room.x + room.w / 2;
       const cz = room.z + room.d / 2;
 
@@ -281,9 +303,11 @@ export function buildPlanScene(plan: FloorPlan, m: Materials): TourScene {
 
       const doors = roomDoors(room, runs);
       const ranked: Side[] = outdoor ? ["back", "front", "left", "right"] : rankSides(room, runs);
-      const furniture = furnishClear(room, ranked, doors, y0, m);
+      const windows = new Set(roomSides(room, runs).filter((s) => s.windows > 0).map((s) => s.side));
+      const furniture = furnishClear(room, ranked, doors, y0, m, opts, windows);
       group.add(furniture.g);
       boxes.push(...furniture.boxes);
+      furnished.push({ room, ranked, doors, windows, y0, level, g: furniture.g, boxes: furniture.boxes });
       // Enter through an inside door if there is one, else through a glass door or the front door.
       const rank = (d: RoomDoor) => (d.kind === "door" ? 0 : d.kind === "entrance" ? 1 : 2);
       const main = [...doors].sort((a, b) => rank(a) - rank(b))[0];
@@ -344,6 +368,28 @@ export function buildPlanScene(plan: FloorPlan, m: Materials): TourScene {
     root.add(pavement);
   }
 
+  // Apartments: the tower below and the neighbourhood (sea, lake, golf, hills or city) outside.
+  let outside: THREE.Group | undefined;
+  if (style && plan.setting === "apartment") {
+    outside = buildSurroundings(style, { ...all, size: Math.max(all.w, all.d) }, m);
+    root.add(outside);
+  }
+
+  const refurnish = (level: FurnishLevel) => {
+    opts = { ...opts, level };
+    for (const f of furnished) {
+      levelGroups[f.level].remove(f.g);
+      const next = furnishClear(f.room, f.ranked, f.doors, f.y0, m, opts, f.windows);
+      levelGroups[f.level].add(next.g);
+      f.g = next.g;
+      f.boxes = next.boxes;
+    }
+    colliders.forEach((c, l) => {
+      c.boxes.length = 0;
+      for (const f of furnished) if (f.level === l) c.boxes.push(...f.boxes);
+    });
+  };
+
   // Walk mode starts just inside the front door, facing into the home.
   const entranceRoom = plan.rooms.find((r) => r.id === plan.entrance) ?? plan.rooms[0];
   const frontDoor = roomDoors(entranceRoom, computeWalls(plan, roomLevel(entranceRoom), sill)).find((d) => d.kind === "entrance");
@@ -363,6 +409,8 @@ export function buildPlanScene(plan: FloorPlan, m: Materials): TourScene {
     levelNames: plan.levels,
     bounds: { ...all, size: Math.max(all.w, all.d) },
     start,
+    refurnish,
+    outside,
   };
 }
 

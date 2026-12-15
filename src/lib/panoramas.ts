@@ -78,13 +78,10 @@ export const villaTour: PanoTour = {
   ],
 };
 
-/** The 360° tour to show for a listing: its own, or a sample for homes. */
-export function panoTourFor(
-  p: Pick<Property, "type" | "panoTour">,
-): PanoTour | undefined {
-  if (p.panoTour) return p.panoTour;
-  if (p.type === "apartment" || p.type === "penthouse") return apartmentTour;
-  if (p.type === "villa" || p.type === "house" || p.type === "townhouse")
-    return villaTour;
-  return undefined;
+/**
+ * The 360° photo tour for a listing: only its own photos. The sample tours above are kept as
+ * examples of the format, but are never shown as if they were the home.
+ */
+export function panoTourFor(p: Pick<Property, "panoTour">): PanoTour | undefined {
+  return p.panoTour;
 }

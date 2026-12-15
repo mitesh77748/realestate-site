@@ -223,12 +223,17 @@ export function computeWalls(
     }
   }
 
-  // 5. Windows on the remaining outside walls.
+  // 5. Windows on the remaining outside walls. A living room that already opens onto a
+  // balcony through a glass door keeps its other outside wall solid: that is the TV wall.
+  const glassLit = new Set(
+    runs.filter((r) => r.openings.some((o) => o.kind === "glass-door")).flatMap((r) => r.rooms),
+  );
   for (const run of runs) {
     if (!run.exterior || run.outdoor || run.openings.length > 0) continue;
     const room = byId.get(run.rooms[0]);
     const l = len(run);
     if (!room || l < 1.4) continue;
+    if (room.type === "living" && glassLit.has(room.id)) continue;
     const small = [
       "bathroom",
       "powder",

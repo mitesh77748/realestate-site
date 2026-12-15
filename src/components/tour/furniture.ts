@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { RoomType } from "@/lib/types";
+import type { FurnishLevel } from "@/lib/tour-style";
 import type { Materials } from "./materials";
 
 /**
@@ -122,11 +123,65 @@ class Builder {
     this.box(this.m.black, 0.01, 2.8 - y, 0.01, x, y, z);
     this.sphere(this.m.lamp, 0.16, x, y - 0.05, z);
   }
+
+  /** Ceiling fan with three blades. */
+  fan(x: number, z: number) {
+    this.box(this.m.white, 0.03, 0.25, 0.03, x, 2.55, z);
+    this.cyl(this.m.white, 0.12, 0.1, x, 2.45, z);
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2;
+      this.box(this.m.white, 0.55, 0.012, 0.11, x + Math.cos(a) * 0.36, 2.49, z - Math.sin(a) * 0.36, a);
+    }
+  }
+
+  /** Flush ceiling light. */
+  ceilingLight(x: number, z: number) {
+    this.sphere(this.m.lamp, 0.22, x, 2.78, z, 0.25);
+  }
+
+  /** Wall-mounted split AC (on the wall at z) or a ceiling cassette (VRV). */
+  ac(kind: "split" | "vrv", x: number, wallZ: number, cz = 0) {
+    if (kind === "vrv") {
+      this.box(this.m.white, 0.7, 0.04, 0.7, x, 2.74, cz);
+      this.box(this.m.metal, 0.5, 0.005, 0.5, x, 2.735, cz);
+      return;
+    }
+    this.box(this.m.white, 0.95, 0.3, 0.22, x, 2.15, wallZ + 0.13);
+    this.box(this.m.metal, 0.85, 0.02, 0.02, x, 2.18, wallZ + 0.245);
+  }
+
+  /** Fitted wardrobe against the left wall (x = -W/2), running along z, doors facing +x. */
+  sideWardrobe(len: number, W: number, z: number) {
+    const x = -W / 2 + 0.31;
+    this.box(this.m.woodLight, 0.6, 2.2, len, x, 0, z);
+    const doors = Math.max(2, Math.round(len / 0.6));
+    for (let i = 1; i < doors; i++) this.box(this.m.woodDark, 0.01, 2.1, 0.015, x + 0.305, 0.05, z - len / 2 + (len / doors) * i);
+    for (let i = 0; i < doors; i++) this.box(this.m.gold, 0.02, 0.3, 0.02, x + 0.31, 0.95, z - len / 2 + (len / doors) * (i + 0.5) + 0.12);
+  }
+
+  /** Floor-to-ceiling fitted wardrobe along the wall at z (doors facing +z). */
+  wardrobe(len: number, x: number, z: number) {
+    this.box(this.m.woodLight, len, 2.2, 0.6, x, 0, z);
+    const doors = Math.max(2, Math.round(len / 0.6));
+    for (let i = 1; i < doors; i++) this.box(this.m.woodDark, 0.015, 2.1, 0.01, x - len / 2 + (len / doors) * i, 0.05, z - 0.305);
+    for (let i = 0; i < doors; i++) this.box(this.m.gold, 0.02, 0.3, 0.02, x - len / 2 + (len / doors) * (i + 0.5) + 0.12, 0.95, z - 0.31);
+  }
 }
+
+export type FurnishOpts = {
+  level: FurnishLevel;
+  ac: "none" | "split" | "vrv";
+  fans: boolean;
+  /** Leave out armchairs and corner plants so doorways stay clear. */
+  compact?: boolean;
+  /** The wall opposite the anchor wall has a window (keep tall furniture off it). */
+  footWindow?: boolean;
+};
+const FULL: FurnishOpts = { level: "full", ac: "none", fans: false };
 
 // ---------------- Room sets ----------------
 
-function living(b: Builder, W: number, D: number) {
+function living(b: Builder, W: number, D: number, compact = false) {
   const back = -D / 2;
   const tvW = Math.min(2.0, W * 0.45);
   b.box(b.m.woodDark, tvW, 0.45, 0.42, 0, 0, back + 0.31);
@@ -137,12 +192,15 @@ function living(b: Builder, W: number, D: number) {
   const sw = Math.min(2.6, W * 0.52);
   const zs = Math.min(z0 + 1.25, D / 2 - 0.6);
   b.sofa(sw, 0, zs, 0);
-  if (W > 4.4) b.sofa(0.95, -(sw / 2 + 0.75), z0, Math.PI / 2, b.m.fabricBlue);
-  if (W > 4.4) b.sofa(0.95, sw / 2 + 0.75, z0, -Math.PI / 2, b.m.fabricBlue);
-  b.plant(W / 2 - 0.4, back + 0.4);
-  b.plant(-W / 2 + 0.4, back + 0.4, 0.8);
-  b.cyl(b.m.black, 0.015, 1.5, -sw / 2 - 0.3, 0, zs + 0.2);
-  b.sphere(b.m.lamp, 0.15, -sw / 2 - 0.3, 1.55, zs + 0.2);
+  if (!compact && W > 4.4) b.sofa(0.95, -(sw / 2 + 0.75), z0, Math.PI / 2, b.m.fabricBlue);
+  if (!compact && W > 4.4) b.sofa(0.95, sw / 2 + 0.75, z0, -Math.PI / 2, b.m.fabricBlue);
+  if (!compact) b.plant(W / 2 - 0.4, back + 0.4);
+  if (!compact) b.plant(-W / 2 + 0.4, back + 0.4, 0.8);
+  // floor lamp beside the sofa (tucked behind it in a compact layout)
+  const lx = compact ? -sw / 2 + 0.2 : -sw / 2 - 0.3;
+  const lz = compact ? Math.min(zs + 0.55, D / 2 - 0.2) : zs + 0.2;
+  b.cyl(b.m.black, 0.015, 1.5, lx, 0, lz);
+  b.sphere(b.m.lamp, 0.15, lx, 1.55, lz);
 }
 
 function lounge(b: Builder, W: number, D: number) {
@@ -173,17 +231,23 @@ function dining(b: Builder, W: number, D: number) {
   b.pendant(tw / 4, 0);
 }
 
-function kitchen(b: Builder, W: number, D: number) {
+function kitchen(b: Builder, W: number, D: number, level: FurnishLevel) {
   const back = -D / 2;
   const run = W - 0.2;
   const fridge = run > 3 ? 0.9 : 0;
   const counter = run - fridge;
   const cx = -W / 2 + 0.1 + counter / 2;
-  b.box(b.m.white, counter, 0.86, 0.6, cx, 0, back + 0.4);
+  // Every kitchen has its platform with a sink (granite top on a plain base when unfurnished).
+  b.box(level === "unfurnished" ? b.m.slab : b.m.white, counter, 0.86, 0.6, cx, 0, back + 0.4);
   b.box(b.m.stone, counter + 0.02, 0.04, 0.64, cx, 0.86, back + 0.4);
+  b.box(b.m.metal, 0.55, 0.02, 0.4, cx - counter * 0.25, 0.9, back + 0.4);
+  if (level === "unfurnished") return;
+  // Modular kitchen: wall cabinets, hob and chimney.
   b.box(b.m.white, counter, 0.72, 0.35, cx, 1.5, back + 0.28);
   b.box(b.m.black, 0.6, 0.02, 0.5, cx + counter * 0.2, 0.9, back + 0.4);
-  b.box(b.m.metal, 0.55, 0.02, 0.4, cx - counter * 0.25, 0.9, back + 0.4);
+  b.box(b.m.metal, 0.6, 0.35, 0.45, cx + counter * 0.2, 1.55, back + 0.3);
+  b.ceilingLight(0, 0);
+  if (level !== "full") return;
   if (fridge) b.box(b.m.metal, 0.85, 2.0, 0.7, W / 2 - 0.1 - 0.45, 0, back + 0.45);
   if (D >= 3.8 && W >= 3.2) {
     const iw = Math.min(2.4, W * 0.45);
@@ -203,11 +267,20 @@ function kitchen(b: Builder, W: number, D: number) {
   }
 }
 
-function bedroom(b: Builder, W: number, D: number) {
+function bedroom(b: Builder, W: number, D: number, withWardrobe = false, footWindow = false) {
   const back = -D / 2;
   const bw = W >= 4.4 ? 1.9 : W >= 3.4 ? 1.6 : 1.4;
   const bl = 2.1;
   const bz = back + 0.12 + bl / 2;
+  if (withWardrobe) {
+    if (!footWindow) b.wardrobe(Math.min(2.4, W - 1.1), -W / 2 + 0.05 + Math.min(2.4, W - 1.1) / 2, D / 2 - 0.31);
+    else {
+      // window at the foot of the bed: the wardrobe goes on the side wall, past the foot of the bed
+      const z0 = bz + bl / 2 + 0.15;
+      const len = Math.min(2.4, D / 2 - 0.05 - z0);
+      if (len >= 1.1) b.sideWardrobe(len, W, z0 + len / 2);
+    }
+  }
   b.box(b.m.fabricWarm, bw + 0.3, 1.15, 0.1, 0, 0, back + 0.07);
   b.box(b.m.wood, bw + 0.1, 0.3, bl, 0, 0, bz);
   b.box(b.m.bedding, bw, 0.24, bl - 0.08, 0, 0.3, bz);
@@ -222,6 +295,7 @@ function bedroom(b: Builder, W: number, D: number) {
       b.sphere(b.m.lamp, 0.12, x, 0.9, back + 0.33);
     }
   }
+  if (withWardrobe) return; // the wardrobe takes the wall at the foot of the bed
   if (D >= 3.6) {
     b.rug(bw + 1.0, 1.3, 0, Math.min(bz + bl / 2 + 0.3, D / 2 - 0.8));
     b.box(b.m.fabricWarm, bw * 0.8, 0.45, 0.42, 0, 0, Math.min(bz + bl / 2 + 0.35, D / 2 - 0.4));
@@ -304,13 +378,16 @@ function closet(b: Builder, W: number, D: number) {
   }
 }
 
-function laundry(b: Builder, W: number, D: number) {
+function laundry(b: Builder, W: number, D: number, level: FurnishLevel) {
   const back = -D / 2;
-  b.box(b.m.white, 0.6, 0.85, 0.6, -W / 2 + 0.45, 0, back + 0.4);
-  b.box(b.m.white, 0.6, 0.85, 0.6, -W / 2 + 1.1, 0, back + 0.4);
-  b.cyl(b.m.screen, 0.2, 0.02, -W / 2 + 0.45, 0.5, back + 0.71);
-  b.box(b.m.woodLight, Math.min(W - 0.2, 2.6), 0.04, 0.62, -W / 2 + 0.1 + Math.min(W - 0.2, 2.6) / 2, 0.88, back + 0.4);
-  b.box(b.m.white, Math.min(W - 0.2, 2.6), 0.6, 0.35, -W / 2 + 0.1 + Math.min(W - 0.2, 2.6) / 2, 1.6, back + 0.28);
+  const len = Math.min(W - 0.2, 2.6);
+  // wash area: a sink on a ledge, in every home
+  b.box(b.m.stone, Math.min(len, 1.0), 0.04, 0.55, -W / 2 + 0.1 + Math.min(len, 1.0) / 2, 0.88, back + 0.35);
+  b.box(b.m.metal, 0.45, 0.02, 0.35, -W / 2 + 0.4, 0.9, back + 0.35);
+  if (level !== "full") return;
+  b.box(b.m.white, 0.6, 0.85, 0.6, W / 2 - 0.45, 0, back + 0.4);
+  b.cyl(b.m.screen, 0.2, 0.02, W / 2 - 0.45, 0.5, back + 0.71);
+  b.box(b.m.white, len, 0.6, 0.35, -W / 2 + 0.1 + len / 2, 1.6, back + 0.28);
 }
 
 function garage(b: Builder) {
@@ -458,25 +535,50 @@ function warehouse(b: Builder, W: number, D: number) {
   }
 }
 
-/** Build the furniture for one room in its local frame. */
-export function furnishRoom(type: RoomType, W: number, D: number, m: Materials) {
+/**
+ * Build the furniture for one room in its local frame, for how furnished the home is:
+ * - unfurnished: only what is built in (kitchen platform and sink, bathroom fittings, wash area);
+ * - semi: plus wardrobes, a modular kitchen, fans, lights and any ACs the listing mentions;
+ * - full: everything, ready to move in.
+ */
+export function furnishRoom(type: RoomType, W: number, D: number, m: Materials, opts: FurnishOpts = FULL) {
   const g = new THREE.Group();
   const b = new Builder(g, m);
+  const full = opts.level === "full";
+  const semi = opts.level !== "unfurnished";
+  /** Fan (or a light, with VRV) in the middle and an AC on the back wall. */
+  const comfort = (acX: number) => {
+    // VRV is built into the ceiling, so it shows even in an unfurnished home.
+    if (opts.ac === "vrv") b.ac("vrv", acX, -D / 2, Math.min(0.4, D / 6));
+    if (!semi) return;
+    if (opts.fans) b.fan(0, Math.min(0.4, D / 6));
+    else b.ceilingLight(0, 0);
+    if (opts.ac === "split") b.ac("split", acX, -D / 2);
+  };
   switch (type) {
     case "living":
-      living(b, W, D);
+      if (full) living(b, W, D, opts.compact);
+      comfort(W / 2 - 0.8);
       break;
     case "lounge":
-      lounge(b, W, D);
+      if (full) lounge(b, W, D);
+      comfort(W / 2 - 0.8);
       break;
     case "dining":
-      dining(b, W, D);
+      if (full) dining(b, W, D);
+      else if (semi) {
+        b.pendant(-0.4, 0);
+        b.pendant(0.4, 0);
+      }
       break;
     case "kitchen":
-      kitchen(b, W, D);
+      kitchen(b, W, D, opts.level);
       break;
     case "bedroom":
-      bedroom(b, W, D);
+      if (full) bedroom(b, W, D, true, opts.footWindow);
+      else if (semi && !opts.footWindow) b.wardrobe(Math.min(2.4, W - 1.1), -W / 2 + 0.05 + Math.min(2.4, W - 1.1) / 2, D / 2 - 0.31);
+      else if (semi) b.sideWardrobe(Math.min(2.4, D - 1.2), W, D / 2 - 0.05 - Math.min(2.4, D - 1.2) / 2);
+      comfort(0);
       break;
     case "bathroom":
       bathroom(b, W, D);
@@ -485,40 +587,42 @@ export function furnishRoom(type: RoomType, W: number, D: number, m: Materials) 
       powder(b, W, D);
       break;
     case "office":
-      office(b, W, D);
+      if (full) office(b, W, D);
+      comfort(W / 2 - 0.8);
       break;
     case "hall":
-      hall(b, W, D);
+      if (full) hall(b, W, D);
+      else if (semi) b.ceilingLight(0, 0);
       break;
     case "closet":
-      closet(b, W, D);
+      if (semi) closet(b, W, D);
       break;
     case "laundry":
-      laundry(b, W, D);
+      laundry(b, W, D, opts.level);
       break;
     case "garage":
-      garage(b);
+      if (full) garage(b);
       break;
     case "terrace":
-      terrace(b, W, D);
+      if (full) terrace(b, W, D);
       break;
     case "balcony":
-      balcony(b, W);
+      if (full) balcony(b, W);
       break;
     case "pool":
       pool(b, W, D);
       break;
     case "workspace":
-      workspace(b, W, D);
+      if (full) workspace(b, W, D);
       break;
     case "meeting":
-      meeting(b, W, D);
+      if (full) meeting(b, W, D);
       break;
     case "reception":
-      reception(b, W, D);
+      if (semi) reception(b, W, D);
       break;
     case "shop":
-      shop(b, W, D);
+      if (full) shop(b, W, D);
       break;
     case "storage":
       storage(b, W, D);

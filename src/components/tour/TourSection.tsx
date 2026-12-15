@@ -6,6 +6,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Box, Camera, Footprints, Layers, Play } from "lucide-react";
 import type { PanoTour } from "@/lib/panoramas";
 import type { FloorPlan, LandPlot } from "@/lib/types";
+import type { TourStyle } from "@/lib/tour-style";
 
 const HomeTour3D = dynamic(() => import("./HomeTour3D"), {
   ssr: false,
@@ -37,6 +38,7 @@ export function TourSection({
   poster,
   matterportId,
   pano,
+  style,
 }: {
   plan?: FloorPlan;
   land?: LandPlot;
@@ -44,6 +46,8 @@ export function TourSection({
   poster: string;
   matterportId?: string;
   pano?: PanoTour;
+  /** How this home is furnished and what it looks out on. */
+  style?: TourStyle;
 }) {
   const [clicked, setClicked] = useState(false);
   const has3D = Boolean(plan || land || matterportId);
@@ -99,28 +103,32 @@ export function TourSection({
               allowFullScreen
             />
           ) : (
-            <HomeTour3D plan={plan} land={land} title={title} />
+            <HomeTour3D plan={plan} land={land} title={title} style={style} />
           )
         ) : (
           <button
             type="button"
             onClick={() => setClicked(true)}
-            className="group relative block h-full w-full overflow-hidden rounded-2xl text-left"
+            className="group relative block h-full w-full overflow-hidden rounded-2xl bg-ink text-left"
             aria-label={
               photos
                 ? `Start the 360° photo tour of ${title}`
                 : `Start the 3D tour of ${title}`
             }
           >
-            <Image
-              src={
-                photos ? pano.rooms[0].preview.replace("-preview", "") : poster
-              }
-              alt=""
-              fill
-              sizes="(min-width: 1024px) 66vw, 100vw"
-              className="object-cover transition-transform duration-700 group-hover:scale-105"
-            />
+            {(photos || poster) && (
+              <Image
+                src={
+                  photos ? pano.rooms[0].preview.replace("-preview", "") : poster
+                }
+                alt=""
+                fill
+                sizes="(min-width: 1024px) 66vw, 100vw"
+                // owner photos are served by our own upload route
+                unoptimized={!photos && poster.startsWith("/api/")}
+                className="object-cover transition-transform duration-700 group-hover:scale-105"
+              />
+            )}
             <div className="absolute inset-0 bg-gradient-to-t from-ink/85 via-ink/40 to-ink/20" />
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-5 p-6 text-center text-white">
               <span className="grid size-20 place-items-center rounded-full bg-gold shadow-lift transition-transform group-hover:scale-110">

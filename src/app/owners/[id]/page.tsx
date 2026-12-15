@@ -11,6 +11,9 @@ import { cityOf, getArea } from "@/data/areas";
 import { formatCompactMoney, formatMoney, typeLabels } from "@/lib/format";
 import { getListing } from "@/lib/listings";
 import { photoUrl, placeLine } from "@/lib/listing-types";
+import { TourSection } from "@/components/tour/TourSection";
+import { planFor } from "@/lib/plan-generator";
+import { furnishIncludes, furnishLabels, tourStyleFor } from "@/lib/tour-style";
 
 export async function generateMetadata({
   params,
@@ -59,6 +62,12 @@ async function Listing({ params }: Pick<PageProps<"/owners/[id]">, "params">) {
         : top === 2
           ? "sm:grid-cols-2"
           : "";
+  // A 3D tour built from this home's own rooms, size and furnishing.
+  const text = `${l.title} · ${l.description}`;
+  const plan = planFor({ type: l.type, beds: l.beds, baths: l.baths, sqft: l.sqft, text });
+  const style = plan
+    ? tourStyleFor({ id: l.id, type: l.type, furnishing: l.furnishing, floor: l.floor, text })
+    : undefined;
   const facts: [string, string][] = [
     ["Type", typeLabels[l.type]],
     ...(l.beds ? [["Bedrooms", `${l.beds} BHK`] as [string, string]] : []),
@@ -132,6 +141,22 @@ async function Listing({ params }: Pick<PageProps<"/owners/[id]">, "params">) {
               {l.description}
             </div>
           </section>
+          {plan && style && (
+            <section id="tour" className="scroll-mt-28">
+              <h2 className="font-serif text-2xl">Walk through in 3D</h2>
+              <p className="mt-1 mb-4 text-sm text-muted">
+                Built from this home&apos;s rooms and size. {furnishLabels[style.furnishing]}
+                {style.listed ? "" : " (assumed)"}: {furnishIncludes[style.furnishing]}. Use the
+                furniture switch to see it empty or fully furnished.
+              </p>
+              <TourSection
+                plan={plan}
+                title={l.title}
+                poster={l.photos[0] ? photoUrl(l.photos[0]) : ""}
+                style={style}
+              />
+            </section>
+          )}
           {l.photos.length > top && (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {l.photos.slice(top).map((p, i) => (

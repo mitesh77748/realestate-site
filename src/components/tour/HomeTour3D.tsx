@@ -4,6 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { Sky } from "three/addons/objects/Sky.js";
+import { EffectComposer } from "three/addons/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/addons/postprocessing/RenderPass.js";
+import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
+import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import {
   ArrowDown,
   ArrowLeft,
@@ -20,7 +26,9 @@ import {
 } from "lucide-react";
 import { LEVEL_HEIGHT, WALL_THICKNESS, isOutdoor, roomLevel } from "@/lib/plan-geometry";
 import type { FloorPlan, LandPlot } from "@/lib/types";
+import { furnishLabels, type FurnishLevel, type TourStyle } from "@/lib/tour-style";
 import { sharedGeometries } from "./furniture";
+import { surroundingGeometries } from "./surroundings";
 import { makeMaterials } from "./materials";
 import { buildLandScene, buildPlanScene, type Rect, type Segment, type TourScene } from "./scene";
 
@@ -33,6 +41,7 @@ type Api = {
   key: (key: string, down: boolean) => void;
   press: (axis: "f" | "s" | "t", value: number) => void;
   reset: () => void;
+  setFurnishing: (f: FurnishLevel) => void;
 };
 
 const EYE = 1.6;
@@ -153,7 +162,18 @@ function PadButton({
   );
 }
 
-export default function HomeTour3D({ plan, land, title }: { plan?: FloorPlan; land?: LandPlot; title: string }) {
+export default function HomeTour3D({
+  plan,
+  land,
+  title,
+  style,
+}: {
+  plan?: FloorPlan;
+  land?: LandPlot;
+  title: string;
+  /** How this home is furnished and what it looks out on. */
+  style?: TourStyle;
+}) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
   const apiRef = useRef<Api | null>(null);
@@ -164,6 +184,7 @@ export default function HomeTour3D({ plan, land, title }: { plan?: FloorPlan; la
   const [error, setError] = useState<string | null>(null);
   const [fullscreen, setFullscreen] = useState(false);
   const [roomsOpen, setRoomsOpen] = useState<boolean | null>(null);
+  const [furnish, setFurnish] = useState<FurnishLevel | undefined>(style?.furnishing);
 
   const levelNames = useMemo(() => plan?.levels ?? ["Plot"], [plan]);
   const rooms = useMemo(
@@ -190,8 +211,9 @@ export default function HomeTour3D({ plan, land, title }: { plan?: FloorPlan; la
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
     renderer.setSize(width(), height());
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    // Neutral tone mapping keeps whites white and colours true, like a real-estate photo.
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.toneMappingExposure = 0.95;
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.domElement.style.display = "block";
@@ -204,19 +226,40 @@ export default function HomeTour3D({ plan, land, title }: { plan?: FloorPlan; la
     view.appendChild(labels.domElement);
 
     const materials = makeMaterials();
-    const tour: TourScene = plan ? buildPlanScene(plan, materials) : buildLandScene(land!, materials);
+    const tour: TourScene = plan ? buildPlanScene(plan, materials, style) : buildLandScene(land!, materials);
     const { bounds } = tour;
     const size = bounds.size;
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color("#e7ecf0");
-    scene.fog = new THREE.Fog("#e7ecf0", size * 3 + 20, size * 7 + 60);
+    scene.background = new THREE.Color("#dbe6ee");
+    scene.fog = tour.outside
+      ? new THREE.Fog("#dbe6ee", 220, 1100)
+      : new THREE.Fog("#dbe6ee", size * 3 + 30, size * 8 + 90);
     scene.add(tour.root);
 
-    const hemi = new THREE.HemisphereLight("#ffffff", "#b9aa92", 1.5);
+    // Real daylight: an atmospheric sky with the sun in it, and image-based light for soft
+    // fill and believable reflections on marble, glass and metal.
+    const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(58), THREE.MathUtils.degToRad(35));
+    const sky = new Sky();
+    sky.scale.setScalar(1800);
+    const su = sky.material.uniforms;
+    su.turbidity.value = 4;
+    su.rayleigh.value = 1.2;
+    su.mieCoefficient.value = 0.004;
+    su.mieDirectionalG.value = 0.8;
+    su.sunPosition.value.copy(sunDir);
+    sky.position.set(bounds.cx, 0, bounds.cz);
+    scene.add(sky);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = envTex;
+    scene.environmentIntensity = 0.6;
+
+    const hemi = new THREE.HemisphereLight("#eaf2ff", "#b7a68c", 0.7);
     scene.add(hemi);
-    const sun = new THREE.DirectionalLight("#fff3df", 2.3);
-    sun.position.set(bounds.cx + size * 0.6 + 6, size + 14, bounds.cz + size * 0.8 + 6);
+    const sun = new THREE.DirectionalLight("#fff1dc", 2.6);
+    const sunDist = size + 30;
+    sun.position.set(bounds.cx + sunDir.x * sunDist, sunDir.y * sunDist, bounds.cz + sunDir.z * sunDist);
     sun.target.position.set(bounds.cx, 0, bounds.cz);
     sun.castShadow = true;
     sun.shadow.mapSize.set(2048, 2048);
@@ -229,6 +272,17 @@ export default function HomeTour3D({ plan, land, title }: { plan?: FloorPlan; la
 
     const camera = new THREE.PerspectiveCamera(50, width() / height(), 0.05, 2000);
     camera.position.set(bounds.cx + size * 1.4 + 10, size * 1.5 + 14, bounds.cz + size * 2 + 14);
+    // Ambient occlusion: soft contact shadows in corners and under furniture (skipped on small screens).
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    // Only indoors at eye level: from far above, the sea and the ground band with AO.
+    const ao = window.innerWidth >= 640 ? new GTAOPass(scene, camera, width(), height()) : null;
+    if (ao) {
+      ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1, scale: 1.1 });
+      ao.enabled = false;
+      composer.addPass(ao);
+    }
+    composer.addPass(new OutputPass());
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
@@ -278,8 +332,14 @@ export default function HomeTour3D({ plan, land, title }: { plan?: FloorPlan; la
       tour.levelGroups.forEach((g, i) => (g.visible = mode === "dollhouse" ? i <= level : i === level));
       tour.ceilingGroups.forEach((g, i) => (g.visible = mode === "walk" && i === level));
       tour.labels.forEach((l) => (l.obj.visible = mode !== "walk" && l.level === level));
-      hemi.intensity = mode === "walk" ? 2.1 : 1.5;
-      sun.intensity = mode === "walk" ? 1.6 : 2.3;
+      if (tour.outside) tour.outside.visible = mode !== "plan";
+      hemi.intensity = mode === "walk" ? 1.0 : 0.7;
+      sun.intensity = mode === "walk" ? 2.2 : 2.6;
+      scene.environmentIntensity = mode === "walk" ? 0.85 : 0.6;
+      if (ao) ao.enabled = mode === "walk";
+      // a closer near plane only at eye level keeps depth precise for the far-away view
+      camera.near = mode === "walk" ? 0.05 : 0.5;
+      camera.updateProjectionMatrix();
     };
 
     const tweenTo = (p1: THREE.Vector3, t1: THREE.Vector3, dur = 900) => {
@@ -363,6 +423,10 @@ export default function HomeTour3D({ plan, land, title }: { plan?: FloorPlan; la
         pad[axis] = value;
       },
       reset,
+      setFurnishing: (f) => {
+        tour.refurnish?.(f);
+        if (mode === "walk") place(walk.x, walk.z); // step out of any new furniture
+      },
       key: (k, down) => {
         if (down) keys.add(k);
         else keys.delete(k);
@@ -417,6 +481,7 @@ export default function HomeTour3D({ plan, land, title }: { plan?: FloorPlan; la
     // ---------- Resize ----------
     const ro = new ResizeObserver(() => {
       renderer.setSize(width(), height());
+      composer.setSize(width(), height());
       labels.setSize(width(), height());
       camera.aspect = width() / height();
       camera.updateProjectionMatrix();
@@ -479,7 +544,7 @@ export default function HomeTour3D({ plan, land, title }: { plan?: FloorPlan; la
         controls.update();
       }
 
-      renderer.render(scene, camera);
+      composer.render();
       labels.render(scene, camera);
       if (first) {
         first = false;
@@ -497,14 +562,22 @@ export default function HomeTour3D({ plan, land, title }: { plan?: FloorPlan; la
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onUp);
       canvas.removeEventListener("dblclick", onDouble);
-      const keep = new Set<THREE.BufferGeometry>(sharedGeometries);
+      tour.outside?.userData.dispose?.();
+      composer.dispose();
+      envTex.dispose();
+      pmrem.dispose();
+      sky.geometry.dispose();
+      sky.material.dispose();
+      const keep = new Set<THREE.BufferGeometry>([...sharedGeometries, ...surroundingGeometries]);
       const geos = new Set<THREE.BufferGeometry>();
       scene.traverse((o) => {
         if (o instanceof THREE.Mesh && o.geometry.type === "PlaneGeometry") geos.add(o.geometry);
       });
       geos.forEach((g) => !keep.has(g) && g.dispose());
-      Object.values(materials).forEach((mat) => {
-        if (mat instanceof THREE.Material) mat.dispose();
+      [...Object.values(materials), ...materials.towers].forEach((mat) => {
+        if (!(mat instanceof THREE.Material)) return;
+        if (mat instanceof THREE.MeshStandardMaterial) mat.map?.dispose();
+        mat.dispose();
       });
       Object.values(materials.floors).forEach((mat) => {
         mat.map?.dispose();
@@ -515,6 +588,8 @@ export default function HomeTour3D({ plan, land, title }: { plan?: FloorPlan; la
       view.replaceChildren();
       apiRef.current = null;
     };
+    // The scene is built once per home; furnishing changes go through api.setFurnishing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [plan, land]);
 
   // ---------- Fullscreen (CSS based, works on phones too) ----------
@@ -572,6 +647,11 @@ export default function HomeTour3D({ plan, land, title }: { plan?: FloorPlan; la
       <div className="pointer-events-none absolute inset-x-3 top-3 flex items-start justify-between gap-2">
         <div className="pointer-events-auto flex flex-wrap items-center gap-1.5">
           <span className="rounded-full bg-ink/85 px-3 py-1.5 text-xs font-semibold text-white">{title}</span>
+          {furnish && style && furnish !== style.furnishing && (
+            <span className="rounded-full bg-gold px-3 py-1.5 text-xs font-semibold text-white">
+              Preview: {furnishLabels[furnish].toLowerCase()} · offered {furnishLabels[style.furnishing].toLowerCase()}
+            </span>
+          )}
           {levelNames.length > 1 &&
             levelNames.map((name, i) => (
               <button
@@ -585,6 +665,30 @@ export default function HomeTour3D({ plan, land, title }: { plan?: FloorPlan; la
             ))}
         </div>
         <div className="pointer-events-auto flex gap-1.5">
+          {furnish && style && (
+            <div
+              className="flex items-center rounded-full bg-white/95 p-0.5 text-[11px] font-semibold shadow-card"
+              role="group"
+              aria-label="Furniture"
+            >
+              {(["unfurnished", "semi", "full"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => {
+                    setFurnish(f);
+                    api()?.setFurnishing(f);
+                  }}
+                  aria-pressed={furnish === f}
+                  title={f === style.furnishing ? "How this home is offered" : "Preview only"}
+                  className={`rounded-full px-2.5 py-1.5 transition-colors ${furnish === f ? "bg-ink text-white" : "text-ink/75 hover:text-ink"}`}
+                >
+                  {f === "unfurnished" ? "Empty" : f === "semi" ? "Semi" : "Furnished"}
+                  {f === style.furnishing && style.listed ? " ✓" : ""}
+                </button>
+              ))}
+            </div>
+          )}
           {rooms.length > 0 && (
             <button
               type="button"

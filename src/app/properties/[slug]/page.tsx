@@ -45,6 +45,8 @@ import {
   typeLabels,
 } from "@/lib/format";
 import { panoTourFor } from "@/lib/panoramas";
+import { tourStyleOf } from "@/lib/tour-for";
+import { furnishIncludes, furnishLabels, viewLabels } from "@/lib/tour-style";
 import { similarProperties } from "@/lib/search";
 
 export function generateStaticParams() {
@@ -140,6 +142,8 @@ export default async function PropertyPage({
   const similar = similarProperties(p);
   const pano = panoTourFor(p);
   const tour = has3DTour(p) || Boolean(pano);
+  const style = p.floorPlan && !p.land ? tourStyleOf(p) : undefined;
+  const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]}`;
   const whatsapp = agent
     ? `https://wa.me/${agent.whatsapp}?text=${encodeURIComponent(`Hi ${agent.name.split(" ")[0]}, I'm interested in ${p.title} (${p.address}).`)}`
     : undefined;
@@ -298,9 +302,29 @@ export default async function PropertyPage({
                 ? "See the plot boundaries, the buildable area and road access from any angle."
                 : pano
                   ? "Look around real 360° photos room by room, or switch to the 3D model for the dollhouse view and floor plan."
-                  : "Spin the whole home in dollhouse view, walk room to room at eye level, or switch to the floor plan."}
+                  : "Built from this home's own layout: spin it in dollhouse view, walk room to room at eye level, or switch to the floor plan."}
             </p>
           </div>
+          {style && (
+            <div className="mb-4 flex flex-wrap gap-2 text-xs">
+              <span className="rounded-full bg-cream px-3 py-1.5">
+                <b>{furnishLabels[style.furnishing]}</b>
+                {style.listed ? "" : " (assumed)"}: {furnishIncludes[style.furnishing]}
+              </span>
+              {p.floorPlan?.setting === "apartment" && style.view !== "garden" && style.storey > 0 && (
+                <span className="rounded-full bg-cream px-3 py-1.5">
+                  {viewLabels[style.view][0].toUpperCase() + viewLabels[style.view].slice(1)} from the {ordinal(style.storey)} floor
+                </span>
+              )}
+              <span className="rounded-full bg-cream px-3 py-1.5">
+                {style.floor === "marble" ? "Marble" : style.floor === "wood" ? "Wooden" : "Vitrified tile"} flooring
+                {style.ac === "vrv" ? " · VRV air-conditioning" : style.ac === "split" ? " · split ACs" : ""}
+              </span>
+              <span className="rounded-full bg-cream px-3 py-1.5 text-muted">
+                Furniture switch in the tour shows it empty, semi or fully furnished
+              </span>
+            </div>
+          )}
           <TourSection
             plan={p.floorPlan}
             land={p.land}
@@ -308,6 +332,7 @@ export default async function PropertyPage({
             poster={p.images[1] ?? p.images[0]}
             matterportId={p.matterportId}
             pano={pano}
+            style={style}
           />
         </section>
       )}
