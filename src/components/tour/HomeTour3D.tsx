@@ -29,6 +29,7 @@ import {
 } from "lucide-react";
 import type { PanoTour } from "@/lib/panoramas";
 import PanoViewer from "./PanoViewer";
+import { realRoomTour, type RealRoomInput } from "@/lib/real-rooms";
 import { LEVEL_HEIGHT, WALL_THICKNESS, isOutdoor, roomLevel } from "@/lib/plan-geometry";
 import type { FloorPlan, LandPlot } from "@/lib/types";
 import { furnishLabels, type FurnishLevel, type TourStyle } from "@/lib/tour-style";
@@ -49,6 +50,8 @@ type Api = {
   setFurnishing: (f: FurnishLevel) => void;
   /** Renders a 360° panorama of every room (Street View style), one at a time. */
   /** The tour object is filled in place, room by room, so it can be shown from the first room. */
+  /** Every room with the rooms its doors lead to, for the real-photo 360° tour. */
+  roomLinks: () => RealRoomInput[];
   panoramas: (onProgress: (done: number, total: number, tour: PanoTour) => void) => Promise<PanoTour>;
 };
 
@@ -196,6 +199,9 @@ export default function HomeTour3D({
   // 360° views: made once per furnishing level, kept while the page is open.
   const [street, setStreet] = useState<{ key: string; tour?: PanoTour; done: number; total: number } | null>(null);
   const [streetOpen, setStreetOpen] = useState(false);
+  // "real": real 360° photos of similar rooms (instant). "model": this home's own layout, rendered.
+  const [streetSource, setStreetSource] = useState<"real" | "model">("real");
+  const [real, setReal] = useState<{ key: string; tour: PanoTour } | null>(null);
 
   const levelNames = useMemo(() => plan?.levels ?? ["Plot"], [plan]);
   const rooms = useMemo(
@@ -635,6 +641,8 @@ export default function HomeTour3D({
       },
       reset,
       panoramas,
+      roomLinks: () =>
+        tour.rooms.map((r) => ({ id: r.id, name: r.name, type: r.type, level: r.level, links: r.links.map((l) => l.to) })),
       setFurnishing: (f) => {
         tour.refurnish?.(f);
         if (mode === "walk") place(walk.x, walk.z); // step out of any new furniture
@@ -820,7 +828,24 @@ export default function HomeTour3D({
 
   const api = () => apiRef.current;
   const streetKey = furnish ?? "as-built";
+  const openReal = () => {
+    setStreetSource("real");
+    setStreetOpen(true);
+    if (real?.key === streetKey) return;
+    const links = api()?.roomLinks();
+    if (!links || !plan) return;
+    const villa = plan.levels.length > 1 || (style?.storey ?? 0) === 0;
+    const tourData = realRoomTour(links, {
+      furnish: furnish ?? "semi",
+      view: style?.view ?? "city",
+      storey: style?.storey ?? 0,
+      villa,
+      seed: style?.seed ?? 7,
+    });
+    setReal({ key: streetKey, tour: tourData });
+  };
   const openStreet = async () => {
+    setStreetSource("model");
     setStreetOpen(true);
     if (street && street.key === streetKey && (street.tour || street.total)) return;
     const key = streetKey;
@@ -1020,7 +1045,7 @@ export default function HomeTour3D({
           {plan && ready && (
             <button
               type="button"
-              onClick={openStreet}
+              onClick={openReal}
               className="inline-flex items-center gap-1.5 rounded-full bg-gold px-3 py-2 text-xs font-semibold text-white sm:px-4 sm:text-sm"
             >
               <Rotate3d className="size-4" />
@@ -1031,9 +1056,15 @@ export default function HomeTour3D({
       </div>
 
       {/* 360° view, Street View style */}
-      {streetOpen && street && (
+      {streetOpen && (streetSource === "real" ? real : street) && (
         <div className="absolute inset-0 z-20 bg-ink">
-          {street.tour && street.tour.rooms.length > 0 && street.key === streetKey ? (
+          {streetSource === "real" && real ? (
+            real.tour.rooms.length > 0 ? (
+              <PanoViewer key={`real-${real.key}`} tour={real.tour} title={title} />
+            ) : (
+              <p className="grid h-full place-items-center text-sm text-white">No real 360° photos match these rooms yet.</p>
+            )
+          ) : street && street.tour && street.tour.rooms.length > 0 && street.key === streetKey ? (
             <>
               <PanoViewer key={street.key} tour={street.tour} title={title} />
               {street.done < street.total && (
@@ -1049,18 +1080,37 @@ export default function HomeTour3D({
                 <span className="size-10 animate-spin rounded-full border-4 border-gold/30 border-t-gold" />
                 <p className="font-semibold">Preparing the 360° view of every room…</p>
                 <p className="text-xs text-white/60">
-                  {street.total ? `Room ${Math.min(street.done + 1, street.total)} of ${street.total}` : "Starting"} · built from this home&apos;s own layout
+                  {street?.total ? `Room ${Math.min(street.done + 1, street.total)} of ${street.total}` : "Starting"} · built from this home&apos;s own layout
                 </p>
               </div>
             </div>
           )}
-          <button
-            type="button"
-            onClick={() => setStreetOpen(false)}
-            className="absolute top-3 left-1/2 z-30 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-semibold text-ink shadow-card"
-          >
-            <X className="size-3.5" /> Back to 3D model
-          </button>
+          <div className="absolute top-14 left-1/2 z-30 flex -translate-x-1/2 items-center gap-1 rounded-full bg-white/95 p-1 text-xs font-semibold shadow-card sm:top-3">
+            {(
+              [
+                ["real", "Real photos"],
+                ["model", "This home's layout"],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={streetSource === id}
+                onClick={() => (id === "real" ? openReal() : void openStreet())}
+                className={`rounded-full px-3 py-1.5 transition-colors ${streetSource === id ? "bg-ink text-white" : "text-ink/70 hover:text-ink"}`}
+              >
+                {label}
+              </button>
+            ))}
+            <span className="mx-1 h-4 w-px bg-ink/15" />
+            <button
+              type="button"
+              onClick={() => setStreetOpen(false)}
+              className="inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-ink/70 hover:text-ink"
+            >
+              <X className="size-3.5" /> Close 360°
+            </button>
+          </div>
         </div>
       )}
     </div>

@@ -3,6 +3,14 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.32.0] – 2026-12-15 · Real 360° photos in every home's 360° view
+
+- The **360° view** now opens on **real camera-shot 360° photos** of rooms like the listing's, not computer renders. You drag to look around and click the arrows on the photo's real doorways to walk from room to room, like Street View.
+- Each room gets the closest real photo for its type (living, kitchen, bedroom, bathroom, foyer, terrace, office), the home's furnishing (bare flats with split ACs, semi-furnished, fully furnished) and its view (sea, lake, hills, garden, city). The Empty / Semi / Furnished switch changes the photos too. Homes don't repeat a photo when another fits.
+- 21 real 360° photos in all, 14 of them new: CC0 photos from Poly Haven, resized for the web (about 0.2–1.4 MB each). Each photo's doorways are marked by hand, so the arrows sit on real doors.
+- Every view carries the label "Real photos of similar rooms (sample), not this exact home". A switch shows **This home's layout** (the exact rendered 360° from 0.31.0) instead.
+- Balconies high up a tower are left out, since no real photo would look right. A dining area that opens into the living room shares its photo.
+
 ## [0.31.0] – 2026-12-15 · 360° view inside every room, Street View style
 
 - New **360° view** button in every home's 3D tour. You stand inside each room and drag to look all around, the way Google Street View works. Scroll or pinch to zoom, and click the arrows on the doors to walk into the next room. The room strip jumps anywhere, and auto-rotate and full screen work too.
