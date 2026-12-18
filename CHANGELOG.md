@@ -3,6 +3,11 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.37.0] – 2026-12-18 · Home page search sits at the bottom of the hero
+
+- On the home page, the headline stays at the top of the big photo and the search box and quick links now sit at the bottom of it, so the photo fills the first screen with the search still fully visible.
+- Checked at 1920×960, 1536×712 and 1366×657, and on a 375 px phone.
+
 ## [0.36.0] – 2026-12-18 · WhatsApp through simple Custom API steps
 
 - The four WhatsApp steps in the Auto Appy workflow now use Auto Appy's plain **Custom API** step, calling Meta's official WhatsApp API directly, in place of the WhatsApp Cloud API app steps. Each step shows the full message it sends (address, template, values), so it is easier to read and change.

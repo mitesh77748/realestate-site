@@ -62,7 +62,7 @@ export default function Home() {
           className="-z-10 object-cover opacity-70"
         />
         <div className="absolute inset-0 -z-10 bg-gradient-to-b from-ink/70 via-ink/30 to-ink/80" />
-        <div className="container-x flex min-h-[min(640px,calc(100svh-6.25rem))] flex-col justify-center gap-6 py-10 lg:py-12">
+        <div className="container-x flex min-h-[min(760px,calc(100svh-6.25rem))] flex-col justify-between gap-8 py-10 lg:py-12">
           <div className="max-w-4xl text-white">
             <p className="eyebrow text-gold">Mumbai · Bengaluru · Pune · Gurugram · Hyderabad · Noida · Chennai</p>
             <h1 className="h-display mt-3 text-white lg:text-[clamp(2.5rem,min(4vw,7.5svh),3.75rem)]">
@@ -72,8 +72,9 @@ export default function Home() {
               RERA-registered projects, ready-to-move flats, villas, offices and plots, with photos, floor plans and a walk-through 3D tour.
             </p>
           </div>
-          <HeroSearch areaNames={areas.map((a) => a.name)} />
-          <div className="flex flex-wrap gap-2 text-sm">
+          <div className="space-y-4">
+            <HeroSearch areaNames={areas.map((a) => a.name)} />
+            <div className="flex flex-wrap gap-2 text-sm">
             <Link href="/properties?tour=3d" className="btn btn-ghost-light py-1.5">
               <Box className="size-4" /> Homes with 3D tours
             </Link>
@@ -83,6 +84,7 @@ export default function Home() {
             <Link href="/properties?category=land" className="btn btn-ghost-light py-1.5">
               <LandPlot className="size-4" /> Plots for sale
             </Link>
+            </div>
           </div>
         </div>
       </section>
