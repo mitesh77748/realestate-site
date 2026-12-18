@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import { Mail, Phone } from "lucide-react";
 import { nav, site } from "@/lib/site";
@@ -7,6 +8,8 @@ import { SavedLink } from "./SavedLink";
 import { properties } from "@/data/properties";
 import { CompareLink } from "./CompareLink";
 import { AccountLink } from "./AccountLink";
+import { TopFilterBar } from "./TopFilterBar";
+import { areas } from "@/data/areas";
 
 export function Header() {
   return (
@@ -58,6 +61,9 @@ export function Header() {
           </div>
         </div>
       </div>
+      <Suspense fallback={null}>
+        <TopFilterBar areaNames={areas.map((a) => a.name)} />
+      </Suspense>
     </header>
   );
 }

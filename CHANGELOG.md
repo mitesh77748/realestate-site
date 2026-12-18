@@ -3,6 +3,12 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.38.0] – 2026-12-18 · Search filter pinned at the top of the home page
+
+- The home page search filter now sits in a slim bar right under the menu at the very top, and stays in view while you scroll (Buy / Rent, city, locality, type, budget, BHK, Search). On phones it shrinks to the locality box and a search button.
+- The big photo at the top now has a cleaner layout: the headline, the quick links (3D tours, new launches, plots) and a new "Explore by city" panel with the number of homes in each city.
+- Checked at 1920, 1366 and 375 px wide; the bar stays pinned after scrolling, and nothing overflows.
+
 ## [0.37.0] – 2026-12-18 · Home page search sits at the bottom of the hero
 
 - On the home page, the headline stays at the top of the big photo and the search box and quick links now sit at the bottom of it, so the photo fills the first screen with the search still fully visible.
