@@ -78,15 +78,23 @@ and saved-home reminders. The team can also get every new enquiry on WhatsApp.
 - Members choose it: "Send me updates on WhatsApp" at sign-up and on the account page. It needs a
   mobile number. Nobody gets WhatsApp messages without saying yes, and a STOP reply ends them.
 - At most 5 updates a day to one person. A member with email turned off but WhatsApp on gets WhatsApp only.
-- The Auto Appy workflow "Website enquiry → emails + WhatsApp" has the WhatsApp steps. They stay
-  Draft until your WhatsApp Business account is connected.
+- The Auto Appy workflow "Website enquiry → emails + WhatsApp" sends them with four plain
+  **Custom API** steps that call Meta's official WhatsApp API directly
+  (`POST https://graph.facebook.com/v23.0/<Phone Number ID>/messages`). Each step shows the exact
+  message it sends, so it is easy to read and change:
+  - enquiry confirmation (template `enquiry_confirmation`, when kind = lead),
+  - member updates (template `aurelia_update`, when kind = notice or saved),
+  - team alert for new enquiries (template `aurelia_update`, to the team number),
+  - STOP reply confirmation (plain text, when kind = stop).
+  They stay Draft until the access token is added.
 
 To turn it on:
 1. In Meta WhatsApp Manager, create and get approved a **Utility** template named `aurelia_update`,
    language English, body: `Hi {{1}}, {{2}} Details: {{3}} — Aurelia Estates. Reply STOP to stop WhatsApp messages.`
    (also `enquiry_confirmation` for enquiries, if not done yet).
-2. In Auto Appy, open the workflow, choose your WhatsApp Cloud API account and Phone Number ID on the
-   four WhatsApp steps, and set them Live.
+2. In Auto Appy, open each of the four Custom API steps. In **Headers**, replace
+   `PASTE_YOUR_META_ACCESS_TOKEN_HERE` with your Meta access token (a permanent System User token
+   from Meta Business Settings). Keep the word `Bearer ` in front. Then set the steps Live.
 3. In `.env.local`: `AUTOAPPY_WHATSAPP=on`, and `LEAD_WHATSAPP_TO=` your team's WhatsApp number for enquiry alerts.
 
 ## WhatsApp confirmation to visitors (Meta WhatsApp Cloud API)

@@ -3,6 +3,12 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.36.0] – 2026-12-18 · WhatsApp through simple Custom API steps
+
+- The four WhatsApp steps in the Auto Appy workflow now use Auto Appy's plain **Custom API** step, calling Meta's official WhatsApp API directly, in place of the WhatsApp Cloud API app steps. Each step shows the full message it sends (address, template, values), so it is easier to read and change.
+- Steps: enquiry confirmation, member updates (visits, offers, new homes, saved homes), team alert for new enquiries, and the STOP reply. They use the business Phone Number ID already chosen in Auto Appy and stay Draft until the Meta access token is added to their header.
+- Customer names and messages are made safe to send inside the API request (quotes and backslashes are swapped for look-alikes).
+
 ## [0.35.0] – 2026-12-18 · Customer messages on WhatsApp
 
 - Every customer message can now also go on WhatsApp, through the Auto Appy workflow: site-visit bookings and changes, offer replies, new homes for saved searches and saved-home reminders, alongside the enquiry confirmation. Most customers in India read WhatsApp rather than email.
