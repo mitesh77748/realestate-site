@@ -9,7 +9,7 @@ export function MobileMenu() {
   const [open, setOpen] = useState(false);
 
   return (
-    <div className="lg:hidden">
+    <div className="2xl:hidden">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}

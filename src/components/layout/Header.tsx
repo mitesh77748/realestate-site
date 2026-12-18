@@ -33,24 +33,24 @@ export function Header() {
       <div className="border-b border-line bg-white/90 backdrop-blur-md">
         <div className="container-x flex h-16 items-center justify-between gap-6">
           <Logo />
-          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
+          <nav className="hidden items-center gap-0.5 xl:flex" aria-label="Main">
             {nav.map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
-                className="rounded-full px-3 py-2 text-sm font-medium text-ink/80 transition-colors hover:bg-cream hover:text-ink"
+                className={`rounded-full px-2.5 py-2 text-sm font-medium whitespace-nowrap text-ink/80 transition-colors hover:bg-cream hover:text-ink ${item.wide ? "hidden 2xl:inline-block" : ""}`}
               >
                 {item.label}
               </Link>
             ))}
           </nav>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <CompareLink />
             <SavedLink known={properties.map((p) => p.slug)} />
             <AccountLink />
             <Link
               href="/sell"
-              className="btn btn-primary hidden sm:inline-flex"
+              className="btn btn-primary hidden whitespace-nowrap sm:inline-flex"
             >
               List your property
             </Link>

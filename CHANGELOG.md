@@ -3,6 +3,14 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.34.0] – 2026-12-18 · Home page search fits the first screen
+
+- On laptop screens (for example 1920×1080 at 125% zoom), the big headline pushed the search box to the bottom of the first screen, and the menu items wrapped onto two lines. The headline now scales with the screen height, and the hero is sized to the window, so the search box and quick links always show without scrolling.
+- The locality search, the most used field, is now the widest one, so "Locality, project or builder" shows in full. It was the narrowest and got cut off.
+- The top menu stays on one line: below 1536 px wide, "Advisors" and "Home Loan" move into the menu button, and below 1280 px the whole menu does.
+- On phones, all five search tabs now fit ("New projects" shows as "Projects"), where "Commercial" used to be cut off.
+- Checked at 1920, 1536, 1521, 1366, 1280 and 1024 px wide and on a 375 px phone.
+
 ## [0.33.0] – 2026-12-18 · Upload real 360° photos of each room
 
 - **360° photos of each room** in the listing editor, for owners and the team. Pick a room from the home's floor plan and upload the 360° JPG from any 360° camera or phone app. The browser checks it is a real 360° photo (2:1), shrinks it to 4096×2048 and sends it with a small preview.

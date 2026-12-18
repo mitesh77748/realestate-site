@@ -41,8 +41,8 @@ export function HeroSearch({ areaNames }: { areaNames: string[] }) {
   }
 
   return (
-    <div className="w-full max-w-4xl">
-      <div className="flex gap-1" role="tablist" aria-label="Search type">
+    <div className="w-full max-w-5xl">
+      <div className="flex gap-1 overflow-x-auto [scrollbar-width:none]" role="tablist" aria-label="Search type">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -54,18 +54,25 @@ export function HeroSearch({ areaNames }: { areaNames: string[] }) {
               setType("");
               setMaxPrice("");
             }}
-            className={`rounded-t-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
+            className={`shrink-0 rounded-t-xl px-2.5 py-2.5 text-sm font-semibold whitespace-nowrap transition-colors sm:px-4 ${
               tab === t.id ? "bg-white text-ink" : "bg-white/15 text-white backdrop-blur hover:bg-white/25"
             }`}
           >
-            {t.label}
+            {t.label === "New projects" ? (
+              <>
+                <span className="sm:hidden">Projects</span>
+                <span className="hidden sm:inline">New projects</span>
+              </>
+            ) : (
+              t.label
+            )}
           </button>
         ))}
       </div>
       <form
         data-gate="search"
         onSubmit={submit}
-        className="grid gap-3 rounded-2xl rounded-tl-none bg-white p-3 shadow-lift sm:grid-cols-2 lg:grid-cols-[0.9fr_1.5fr_1fr_1fr_0.8fr_auto]"
+        className="grid gap-3 rounded-2xl rounded-tl-none bg-white p-3 shadow-lift sm:grid-cols-2 lg:grid-cols-[0.85fr_2fr_0.95fr_0.95fr_0.7fr_auto]"
       >
         <label>
           <span className="sr-only">City</span>

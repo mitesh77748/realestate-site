@@ -42,6 +42,7 @@ export const nav = [
   { href: "/properties?category=land", label: "Plots" },
   { href: "/sell", label: "Sell" },
   { href: "/areas", label: "Localities" },
-  { href: "/agents", label: "Advisors" },
-  { href: "/home-loan", label: "Home Loan" },
-] as const;
+  // On laptop screens these two move into the menu button, so the bar stays on one line.
+  { href: "/agents", label: "Advisors", wide: true },
+  { href: "/home-loan", label: "Home Loan", wide: true },
+] as { href: string; label: string; wide?: boolean }[];
