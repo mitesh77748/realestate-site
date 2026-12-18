@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { Reveal } from "@/components/Reveal";
 
 export function SectionHeading({
   eyebrow,
@@ -15,7 +16,7 @@ export function SectionHeading({
   light?: boolean;
 }) {
   return (
-    <div className="mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <Reveal className="mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
       <div className="max-w-2xl">
         {eyebrow && <p className="eyebrow">{eyebrow}</p>}
         <h2 className={`h-section mt-3 ${light ? "text-white" : ""}`}>
@@ -38,6 +39,6 @@ export function SectionHeading({
           <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
         </Link>
       )}
-    </div>
+    </Reveal>
   );
 }

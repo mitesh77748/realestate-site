@@ -3,6 +3,12 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.40.0] – 2026-12-18 · Smooth scroll animations (Motion)
+
+- Added the Motion animation library. Section headings, the featured property cards, the city and client-story cards and the stats on the home page now fade and rise gently into view as you scroll (half a second, 16 px), and the property cards lift slightly on hover.
+- Kept deliberately light: no animation above the fold, so the headline and the search filter load instantly. People who turn on "reduce motion" in their device settings see no animation at all.
+- Checked: cards keep equal heights, nothing stays hidden, no sideways scrolling on a 375 px phone, and all 25 links on the home page open.
+
 ## [0.39.0] – 2026-12-18 · Original home page filter restored
 
 - The original home page search filter is back inside the big photo (Buy, Rent, New projects, Plots, Commercial tabs with city, locality, type, budget and BHK), exactly as in 0.34.0, which fits the first screen.

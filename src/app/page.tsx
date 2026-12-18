@@ -20,6 +20,7 @@ import {
 import { HeroSearch } from "@/components/home/HeroSearch";
 import { PropertyCard } from "@/components/PropertyCard";
 import { SectionHeading } from "@/components/SectionHeading";
+import { Reveal } from "@/components/Reveal";
 import { agents } from "@/data/agents";
 import { areas, cities } from "@/data/areas";
 import { properties } from "@/data/properties";
@@ -90,11 +91,13 @@ export default function Home() {
       {/* ---------- Stats ---------- */}
       <section className="border-b border-line bg-cream">
         <div className="container-x grid grid-cols-2 gap-6 py-10 md:grid-cols-4">
-          {site.stats.map((s) => (
-            <div key={s.label} className="text-center">
-              <p className="font-serif text-3xl sm:text-4xl">{s.value}</p>
-              <p className="mt-1 text-sm text-muted">{s.label}</p>
-            </div>
+          {site.stats.map((s, i) => (
+            <Reveal key={s.label} delay={i * 0.06}>
+              <div className="text-center">
+                <p className="font-serif text-3xl sm:text-4xl">{s.value}</p>
+                <p className="mt-1 text-sm text-muted">{s.label}</p>
+              </div>
+            </Reveal>
           ))}
         </div>
       </section>
@@ -108,8 +111,10 @@ export default function Home() {
           link={{ href: "/properties", label: "View all properties" }}
         />
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {featured.map((p) => (
-            <PropertyCard key={p.slug} p={p} />
+          {featured.map((p, i) => (
+            <Reveal key={p.slug} delay={(i % 3) * 0.08} lift className="flex *:w-full">
+              <PropertyCard p={p} />
+            </Reveal>
           ))}
         </div>
       </section>
@@ -285,7 +290,8 @@ export default function Home() {
         <SectionHeading eyebrow="Client stories" title="Trusted by families, NRIs & businesses" />
         <div className="grid gap-6 md:grid-cols-3">
           {testimonials.map((t, i) => (
-            <figure key={i} className="card flex flex-col p-8">
+            <Reveal key={i} delay={(i % 3) * 0.08} className="flex *:w-full">
+            <figure className="card flex flex-col p-8">
               <Quote className="size-8 text-gold" />
               <blockquote className="mt-4 flex-1 font-serif text-lg leading-relaxed">“{t.quote}”</blockquote>
               <figcaption className="mt-6 border-t border-line pt-4 text-sm">
@@ -293,6 +299,7 @@ export default function Home() {
                 <span className="block text-muted">{t.detail}</span>
               </figcaption>
             </figure>
+            </Reveal>
           ))}
         </div>
       </section>
