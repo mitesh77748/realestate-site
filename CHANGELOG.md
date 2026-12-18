@@ -3,6 +3,10 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.44.0] – 2026-12-18 · STOP line on every WhatsApp message
+
+- Every WhatsApp message (code, enquiry confirmation, member updates, team alert) now ends with "Reply STOP to stop WhatsApp updates."
+
 ## [0.43.0] – 2026-12-18 · 360° tour handles photos that fail to load
 
 - Fix: when a room photo could not load, the page showed a raw "[object Event]" error. The tour now shows "This room's photo didn't load" with a Try again button, and a failed photo is retried instead of being remembered as broken.

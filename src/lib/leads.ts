@@ -315,7 +315,7 @@ export async function sendCode(
     email,
     sendWhatsApp: whatsapp ? "yes" : "no",
     waTo: wa ?? "",
-    waCode: `Your ${site.name} code is ${code}. It works for 10 minutes. Never share it with anyone.`,
+    waCode: `Your ${site.name} code is ${code}. It works for 10 minutes. Never share it with anyone.\n\nReply STOP to stop WhatsApp updates.`,
     waLink: site.url,
     code,
     codeSubject: `${code} is your ${site.name} code`,
