@@ -59,6 +59,7 @@ export default function PanoViewer({
   const engineRef = useRef<Engine | null>(null);
   const [roomId, setRoomId] = useState(tour.rooms[0].id);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState<string | null>(null);
   const [auto, setAuto] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
   const room = tour.rooms.find((r) => r.id === roomId) ?? tour.rooms[0];
@@ -91,11 +92,18 @@ export default function PanoViewer({
     const load = (src: string) => {
       let p = cache.get(src);
       if (!p) {
-        p = loader.loadAsync(src).then((t) => {
-          t.colorSpace = THREE.SRGBColorSpace;
-          t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-          return t;
-        });
+        p = loader
+          .loadAsync(src)
+          .then((t) => {
+            t.colorSpace = THREE.SRGBColorSpace;
+            t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+            return t;
+          })
+          .catch(() => {
+            // The browser rejects with an Event (not an Error) when a photo cannot load.
+            cache.delete(src);
+            throw new Error("photo failed to load");
+          });
         cache.set(src, p);
       }
       return p;
@@ -123,7 +131,9 @@ export default function PanoViewer({
         fade = 1;
         fadeEl.style.opacity = "1";
         setLoading(true);
-        load(r.src).then((tex) => {
+        setFailed(null);
+        load(r.src)
+          .then((tex) => {
           if (my !== token) return;
           material.map = tex;
           material.needsUpdate = true;
@@ -135,9 +145,15 @@ export default function PanoViewer({
           // Warm up the rooms you can walk to next.
           for (const h of r.hotspots) {
             const next = tour.rooms.find((x) => x.id === h.to);
-            if (next) void load(next.src);
+            if (next) load(next.src).catch(() => {});
           }
-        });
+          })
+          .catch(() => {
+            if (my !== token) return;
+            setLoading(false);
+            setFailed(r.id);
+            fadeEl.style.opacity = "0";
+          });
       },
       reset() {
         lookAtUV(currentStart);
@@ -413,6 +429,24 @@ export default function PanoViewer({
           </button>
         </div>
       </div>
+
+      {failed && !loading && (
+        <div className="absolute inset-0 grid place-items-center bg-ink/60 p-4">
+          <div className="max-w-xs rounded-2xl bg-white p-5 text-center text-sm text-ink shadow-lg">
+            <p className="font-medium">This room&apos;s photo didn&apos;t load.</p>
+            <p className="mt-1 text-muted">
+              Check your connection and try again.
+            </p>
+            <button
+              type="button"
+              onClick={() => engineRef.current?.setRoom(room)}
+              className="mt-3 rounded-full bg-ink px-4 py-2 font-medium text-white"
+            >
+              Try again
+            </button>
+          </div>
+        </div>
+      )}
 
       {loading && (
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
