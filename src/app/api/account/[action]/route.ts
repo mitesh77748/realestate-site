@@ -162,6 +162,7 @@ export async function POST(
             email,
             phone: phone ? formatPhone(phone) : "",
             password: hashPassword(password),
+            whatsapp: Boolean(phone) && (b.whatsapp === "on" || b.whatsapp === true),
           }),
         );
       });
@@ -307,6 +308,7 @@ export async function POST(
         x.name = name;
         x.phone = phone ? formatPhone(phone) : "";
         x.alerts = b.alerts !== false;
+        x.whatsapp = Boolean(x.phone) && b.whatsapp === true;
         return x;
       });
       return ok({ user: publicUser(u) });

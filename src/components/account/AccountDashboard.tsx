@@ -254,6 +254,7 @@ export function AccountDashboard() {
                 name: f.name,
                 phone: f.phone,
                 alerts: f.alerts === "on",
+                whatsapp: f.whatsapp === "on",
               });
               setProfileNote(
                 d.ok
@@ -283,6 +284,15 @@ export function AccountDashboard() {
                 className="accent-gold"
               />{" "}
               Email me about new homes for my searches and reminders about my saved homes
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                name="whatsapp"
+                defaultChecked={user.whatsapp}
+                className="accent-gold"
+              />{" "}
+              Send me updates on WhatsApp too: site visits, offers and new homes (needs a mobile number)
             </label>
             <button className="btn btn-primary">Save profile</button>
             <Note n={profileNote} />

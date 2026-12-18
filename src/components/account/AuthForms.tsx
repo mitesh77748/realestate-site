@@ -138,6 +138,14 @@ export function AuthForms({
             {err("phone")}
           </label>
         )}
+        {mode === "signup" && (
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="whatsapp" defaultChecked className="mt-0.5 accent-gold" />
+            <span>
+              Send me updates on WhatsApp: site visits, offers and new homes. Reply STOP any time.
+            </span>
+          </label>
+        )}
         {(mode === "login" || mode === "signup") && (
           <label className="block">
             <span className="label">Password</span>

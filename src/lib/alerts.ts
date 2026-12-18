@@ -102,8 +102,8 @@ export async function alertForListing(l: OwnerListing) {
       `New home for your search: ${l.title}, ${formatCompactMoney(l.price)}${l.purpose === "rent" ? "/month" : ""}.`,
       `/owners/${l.id}`,
     );
-    if (u.alerts)
-      await emailMember(u, {
+    if (u.alerts || u.whatsapp)
+      await emailMember({ ...u, email: u.alerts ? u.email : "" }, {
         subject: `New ${l.launch ? "project" : "home"} for your search: ${l.title}`,
         eyebrow: l.launch ? "New project launch" : "New home for you",
         heading: l.title,

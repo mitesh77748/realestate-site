@@ -10,6 +10,7 @@ export type AccountUser = {
   twoStep: boolean;
   role: "member" | "owner" | "staff" | "admin";
   alerts: boolean;
+  whatsapp: boolean;
   hasPassword: boolean;
   google: boolean;
   createdAt: string;

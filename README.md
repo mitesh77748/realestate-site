@@ -69,6 +69,26 @@ Each email names the visitor, mobile, the property with its price and link, the 
 Every major change is a git tag with notes in [CHANGELOG.md](CHANGELOG.md). Run `git tag -n` to list them.
 
 
+## WhatsApp updates through Auto Appy
+
+In India most people read WhatsApp, not email, so every customer message can also go on WhatsApp:
+enquiry confirmations, site-visit bookings and changes, offer replies, new homes for a saved search,
+and saved-home reminders. The team can also get every new enquiry on WhatsApp.
+
+- Members choose it: "Send me updates on WhatsApp" at sign-up and on the account page. It needs a
+  mobile number. Nobody gets WhatsApp messages without saying yes, and a STOP reply ends them.
+- At most 5 updates a day to one person. A member with email turned off but WhatsApp on gets WhatsApp only.
+- The Auto Appy workflow "Website enquiry → emails + WhatsApp" has the WhatsApp steps. They stay
+  Draft until your WhatsApp Business account is connected.
+
+To turn it on:
+1. In Meta WhatsApp Manager, create and get approved a **Utility** template named `aurelia_update`,
+   language English, body: `Hi {{1}}, {{2}} Details: {{3}} — Aurelia Estates. Reply STOP to stop WhatsApp messages.`
+   (also `enquiry_confirmation` for enquiries, if not done yet).
+2. In Auto Appy, open the workflow, choose your WhatsApp Cloud API account and Phone Number ID on the
+   four WhatsApp steps, and set them Live.
+3. In `.env.local`: `AUTOAPPY_WHATSAPP=on`, and `LEAD_WHATSAPP_TO=` your team's WhatsApp number for enquiry alerts.
+
 ## WhatsApp confirmation to visitors (Meta WhatsApp Cloud API)
 
 After an enquiry, the visitor gets a WhatsApp confirmation with a photo of the home, through Meta's official API (no ban risk). Your team still gets the email.

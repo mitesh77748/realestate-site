@@ -49,6 +49,8 @@ export type User = {
   /** Raised to sign out every device. */
   sessionVersion: number;
   alerts: boolean;
+  /** Said yes to updates on WhatsApp (bookings, offers, new homes). Never assumed. */
+  whatsapp?: boolean;
   createdAt: string;
   lastLogin?: string;
   saved: string[];
@@ -187,6 +189,7 @@ export function publicUser(u: User) {
     twoStep: u.twoStep,
     role: isAdmin(u) ? ("admin" as const) : u.role,
     alerts: u.alerts,
+    whatsapp: Boolean(u.whatsapp),
     hasPassword: Boolean(u.password),
     google: Boolean(u.google),
     createdAt: u.createdAt,

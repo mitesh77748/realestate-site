@@ -3,6 +3,14 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.35.0] – 2026-12-18 · Customer messages on WhatsApp
+
+- Every customer message can now also go on WhatsApp, through the Auto Appy workflow: site-visit bookings and changes, offer replies, new homes for saved searches and saved-home reminders, alongside the enquiry confirmation. Most customers in India read WhatsApp rather than email.
+- Members say yes with "Send me updates on WhatsApp" at sign-up (ticked by default when they give a mobile number) or on their account page. No one is messaged without saying yes; a STOP reply ends it, and at most 5 updates a day go to one person.
+- A member who turned email off but WhatsApp on gets the WhatsApp message alone.
+- The team can get every new enquiry on WhatsApp too (`LEAD_WHATSAPP_TO`).
+- Two new WhatsApp steps in the Auto Appy workflow (member updates, team alert) use one Meta template, `aurelia_update`. They stay Draft until the WhatsApp Business account is chosen and the template is approved.
+
 ## [0.34.0] – 2026-12-18 · Home page search fits the first screen
 
 - On laptop screens (for example 1920×1080 at 125% zoom), the big headline pushed the search box to the bottom of the first screen, and the menu items wrapped onto two lines. The headline now scales with the screen height, and the hero is sized to the window, so the search box and quick links always show without scrolling.

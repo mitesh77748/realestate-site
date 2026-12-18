@@ -320,8 +320,8 @@ export async function savedReminderSweep(now = Date.now(), anyTime = false) {
     );
 
     await notify(uid, mail.subject, h.href);
-    if (u.alerts) {
-      const r = await emailMember(u, mail, "saved").catch((err) => {
+    if (u.alerts || u.whatsapp) {
+      const r = await emailMember({ ...u, email: u.alerts ? u.email : "" }, mail, "saved").catch((err) => {
         console.error(
           "[saved] email failed:",
           err instanceof Error ? err.message : err,

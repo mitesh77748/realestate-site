@@ -325,6 +325,20 @@ const whatsAppSent: Sent = [];
  * The 6 values of the approved WhatsApp template (docs/whatsapp-template.md) and its header photo:
  * first name, reference, home, price, what they asked for, advisor. Never repeats their free text.
  */
+function teamWhatsApp(lead: Lead) {
+  const team = waNumber(process.env.LEAD_WHATSAPP_TO ?? "");
+  if (process.env.AUTOAPPY_WHATSAPP !== "on" || !team) return { teamWhatsApp: "no", teamWaTo: "" };
+  const p = lead.property ? getProperty(lead.property) : undefined;
+  return {
+    teamWhatsApp: "yes",
+    teamWaTo: team,
+    teamWaMessage: waText(
+      `new ${(topicLabel[lead.topic] ?? "enquiry").toLowerCase()} from ${lead.name} (${lead.phone || lead.email})${p ? ` about ${p.title}` : ""}. ${lead.viewing ? `Asked for: ${lead.viewing}. ` : ""}${lead.message ? `Message: ${lead.message}` : ""}`,
+    ).slice(0, 600),
+    teamWaLink: new URL("/admin", site.url).toString(),
+  };
+}
+
 function whatsAppValues(lead: Lead) {
   const p = lead.property ? getProperty(lead.property) : undefined;
   const advisor = getAgent(p?.agent ?? lead.advisor);
@@ -397,6 +411,8 @@ export async function deliverLead(
       sendWhatsApp: whatsapp ? "yes" : "no",
       waTo: to ?? "",
       ...whatsAppValues(lead),
+      // The team hears about every new enquiry on WhatsApp too (LEAD_WHATSAPP_TO, one number).
+      ...teamWhatsApp(lead),
     });
   } catch (e) {
     logFailure("delivery", e);
