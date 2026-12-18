@@ -3,6 +3,11 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.39.0] – 2026-12-18 · Original home page filter restored
+
+- The original home page search filter is back inside the big photo (Buy, Rent, New projects, Plots, Commercial tabs with city, locality, type, budget and BHK), exactly as in 0.34.0, which fits the first screen.
+- The slim filter bar at the top and the "Explore by city" panel from 0.37.0 and 0.38.0 are removed.
+
 ## [0.38.0] – 2026-12-18 · Search filter pinned at the top of the home page
 
 - The home page search filter now sits in a slim bar right under the menu at the very top, and stays in view while you scroll (Buy / Rent, city, locality, type, budget, BHK, Search). On phones it shrinks to the locality box and a search button.
