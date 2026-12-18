@@ -113,7 +113,7 @@ export async function sendLead(
       };
     if (result !== "ok") {
       const fresh = newCode(lead.email);
-      const sent = await sendCode(lead.email, fresh.code).catch((e) => {
+      const sent = await sendCode(lead.email, fresh.code, undefined, lead.phone).catch((e) => {
         console.error(
           "[lead] code email failed:",
           e instanceof Error ? e.message : e,

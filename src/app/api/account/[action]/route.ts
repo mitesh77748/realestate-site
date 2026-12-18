@@ -166,7 +166,11 @@ export async function POST(
           }),
         );
       });
-      const sent = await emailCode(email, "signup");
+      const sent = await emailCode(
+        email,
+        "signup",
+        b.whatsapp === "on" || b.whatsapp === true ? phone : undefined,
+      );
       return "error" in sent
         ? fail(sent.error!, 502)
         : ok({ step: "code", token: sent.token });
@@ -180,7 +184,11 @@ export async function POST(
       if (!u || !u.password || !checkPassword(password, u.password))
         return fail("Email or password is not right.", 401);
       if (!u.verified || u.twoStep) {
-        const sent = await emailCode(email, u.verified ? "login" : "signup");
+        const sent = await emailCode(
+          email,
+          u.verified ? "login" : "signup",
+          u.whatsapp ? u.phone : undefined,
+        );
         return "error" in sent
           ? fail(sent.error!, 502)
           : ok({ step: "code", token: sent.token });

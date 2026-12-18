@@ -126,9 +126,13 @@ const intros = {
 } as const;
 
 /** Emails a 6-digit code and returns the signed token the browser sends back with it. */
-export async function emailCode(email: string, why: keyof typeof intros) {
+export async function emailCode(
+  email: string,
+  why: keyof typeof intros,
+  phone?: string,
+) {
   const { code, token } = newCode(email);
-  const sent = await sendCode(email, code, intros[why]).catch((e) => {
+  const sent = await sendCode(email, code, intros[why], phone).catch((e) => {
     console.error(
       "[account] code email failed:",
       e instanceof Error ? e.message : e,

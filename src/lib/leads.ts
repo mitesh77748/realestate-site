@@ -297,12 +297,26 @@ export async function sendCode(
   email: string,
   code: string,
   intro = "Enter this code on the website to confirm your email and send your enquiry. It works for 10 minutes.",
+  phone?: string,
 ) {
   if (!autoappyReady()) return "off" as const;
   if (!underLimit(codesSent, email, 5, 300)) return "limit" as const;
+  // The same code also goes on WhatsApp when the person gave a valid number and has not replied
+  // STOP (at most 3 a day to one number).
+  const wa = phone ? waNumber(phone) : undefined;
+  const whatsapp = Boolean(
+    process.env.AUTOAPPY_WHATSAPP === "on" &&
+    wa &&
+    !(await isOptedOut(wa)) &&
+    underLimit(codeWhatsAppSent, wa, 3, 200),
+  );
   await postToAutoappy({
     kind: "code",
     email,
+    sendWhatsApp: whatsapp ? "yes" : "no",
+    waTo: wa ?? "",
+    waCode: `Your ${site.name} code is ${code}. It works for 10 minutes. Never share it with anyone.`,
+    waLink: site.url,
     code,
     codeSubject: `${code} is your ${site.name} code`,
     codeHtml: renderEmail({
@@ -320,6 +334,7 @@ export async function sendCode(
 }
 
 const whatsAppSent: Sent = [];
+const codeWhatsAppSent: Sent = [];
 
 /**
  * The 6 values of the approved WhatsApp template (docs/whatsapp-template.md) and its header photo:
@@ -355,6 +370,7 @@ function whatsAppValues(lead: Lead) {
   return {
     waImage: `${photo}?auto=format&fm=jpg&fit=crop&w=1000&h=520&q=70`,
     waName: waText(first),
+    waLink: p ? `${site.url}/properties/${p.slug}` : site.url,
     waRef: leadRef(lead),
     waHome: waText(
       p?.title ??

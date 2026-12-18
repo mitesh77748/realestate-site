@@ -3,6 +3,13 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.42.0] – 2026-12-18 · WhatsApp interactive messages and codes
+
+- Fix: every enquiry code failed ("couldn't email a code") because one Auto Appy condition used a list of values. It now uses plain conditions.
+- WhatsApp no longer needs approved templates. The enquiry confirmation, member updates and team alert are sent as interactive messages with a button that opens the home or the site.
+- The 6-digit sign-up, login and enquiry code is now also sent on WhatsApp (as well as email) to people who gave a valid number, ticked the WhatsApp box and have not replied STOP. At most 3 a day per number.
+- Interactive messages work only inside WhatsApp's 24-hour window, meaning the person must have messaged the business number first.
+
 ## [0.41.0] – 2026-12-18 · "Why Aurelia" bento section
 
 - New home page section, "Everything you need before you decide", in a modern bento-grid layout: one large photo tile for the 3D and 360° tours, and five smaller tiles (WhatsApp updates, search alerts, RERA-registered projects, talking to a named advisor, the EMI calculator). Each tile links to the real feature.
