@@ -21,6 +21,7 @@ import { HeroSearch } from "@/components/home/HeroSearch";
 import { PropertyCard } from "@/components/PropertyCard";
 import { SectionHeading } from "@/components/SectionHeading";
 import { Reveal } from "@/components/Reveal";
+import { WhyBento } from "@/components/home/WhyBento";
 import { agents } from "@/data/agents";
 import { areas, cities } from "@/data/areas";
 import { properties } from "@/data/properties";
@@ -185,6 +186,9 @@ export default function Home() {
           })}
         </div>
       </section>
+
+      {/* ---------- Why Aurelia ---------- */}
+      <WhyBento tourHref={`/properties/${tourHome.slug}#tour`} tourImage={tourHome.images[2] ?? tourHome.images[0]} />
 
       {/* ---------- New projects ---------- */}
       <section className="bg-cream py-20">

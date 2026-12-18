@@ -3,6 +3,12 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.41.0] – 2026-12-18 · "Why Aurelia" bento section
+
+- New home page section, "Everything you need before you decide", in a modern bento-grid layout: one large photo tile for the 3D and 360° tours, and five smaller tiles (WhatsApp updates, search alerts, RERA-registered projects, talking to a named advisor, the EMI calculator). Each tile links to the real feature.
+- Matches the site's colours and fonts, fades in as you scroll, and tiles glow softly on hover. Uses no made-up numbers or reviews.
+- Checked on desktop, tablet (768 px) and phone (375 px): the grid reflows to 3, 2 and 1 columns and nothing scrolls sideways.
+
 ## [0.40.0] – 2026-12-18 · Smooth scroll animations (Motion)
 
 - Added the Motion animation library. Section headings, the featured property cards, the city and client-story cards and the stats on the home page now fade and rise gently into view as you scroll (half a second, 16 px), and the property cards lift slightly on hover.
