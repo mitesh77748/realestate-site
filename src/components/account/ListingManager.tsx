@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { areas, cities } from "@/data/areas";
 import { useAccount } from "@/lib/account-client";
+import { RoomPanos } from "./RoomPanos";
 import { writeListing } from "@/lib/describe";
 import { formatCompactMoney, typeLabels } from "@/lib/format";
 import {
@@ -667,6 +668,7 @@ function ListingEditor({
           </p>
         </div>
       )}
+      {saved && <RoomPanos listing={saved} onChange={setSaved} />}
     </div>
   );
 }

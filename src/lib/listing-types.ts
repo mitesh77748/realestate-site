@@ -23,6 +23,8 @@ export type OwnerListing = {
   possession: string;
   description: string;
   photos: string[];
+  /** Real 360° photos of the home, one per room of its floor plan. */
+  panos?: ListingPano[];
   /** "owner" = posted by the owner; "team" = added by the Aurelia team (new projects, resale stock). */
   source?: "owner" | "team";
   /** New-project details (team listings). */
@@ -31,6 +33,16 @@ export type OwnerListing = {
   launch?: boolean;
   createdAt: string;
   updatedAt: string;
+};
+
+/** One room's 360° photo (2:1 equirectangular), where to face first, and where its doors lead. */
+export type ListingPano = {
+  /** Room id in the home's floor plan. */
+  room: string;
+  photo: string;
+  preview: string;
+  start: number;
+  doors: { to: string; u: number; v: number }[];
 };
 
 export const FURNISHING = ["Unfurnished", "Semi-furnished", "Fully furnished"];

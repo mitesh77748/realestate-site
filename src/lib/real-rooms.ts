@@ -1,4 +1,5 @@
 import type { PanoHotspot, PanoRoom, PanoTour } from "./panoramas";
+import { photoUrl, type ListingPano } from "./listing-types";
 import type { FurnishLevel, ViewKind } from "./tour-style";
 import type { RoomType } from "./types";
 
@@ -21,6 +22,8 @@ type Photo = {
   exits: Exit[];
   /** Fits homes with this view or style better. */
   likes?: (ViewKind | "villa" | "flat")[];
+  /** Shot high up a building (balconies and terraces of flats on upper floors). */
+  high?: boolean;
 };
 
 const LIVING: RoomType[] = ["living", "lounge", "dining"];
@@ -228,6 +231,22 @@ const PHOTOS: Photo[] = [
     exits: [{ u: 0.27, v: 0.58, kind: "door" }],
     likes: ["sea", "lake"],
   },
+  {
+    file: "illovo-beach-balcony",
+    as: { balcony: 0.75, terrace: 0.75 },
+    furnish: ["unfurnished", "semi", "full"],
+    exits: [{ u: 0.3, v: 0.56, kind: "door" }],
+    likes: ["sea", "lake", "hills", "garden", "flat"],
+    high: true,
+  },
+  {
+    file: "hotel-rooftop-balcony",
+    as: { terrace: 0.75, balcony: 0.75 },
+    furnish: ["unfurnished", "semi", "full"],
+    exits: [{ u: 0.26, v: 0.56, kind: "door" }],
+    likes: ["city", "sea", "golf", "flat"],
+    high: true,
+  },
   // ---- Offices ----
   {
     file: "poly-haven-studio",
@@ -256,25 +275,32 @@ const OUTSIDE: RoomType[] = ["balcony", "terrace"];
 export function realRoomTour(
   rooms: RealRoomInput[],
   o: { furnish: FurnishLevel; view: ViewKind; storey: number; villa: boolean; seed: number },
+  /** The home's own 360° photos, by room id: always used before any similar photo. */
+  own: ListingPano[] = [],
 ): PanoTour {
+  const mine = new Map(own.map((p) => [p.room, p]));
   const style = o.villa ? "villa" : "flat";
-  // A balcony high up a tower has no real photo that would look right: leave it out.
+  // Balconies of upper-floor flats only get photos shot high up a building.
   const highUp = !o.villa && o.storey > 1;
   const used = new Map<string, number>();
   const picks = new Map<string, { photo: Photo; start: number }>();
   // Dining that opens into a living room is the same space: one photo covers both.
   const merged = new Map<string, string>();
   for (const r of rooms) {
-    if (r.type !== "dining") continue;
+    if (r.type !== "dining" || mine.has(r.id)) continue;
     const living = rooms.find((x) => x.type === "living" && x.level === r.level && x.links.includes(r.id));
     if (living) merged.set(r.id, living.id);
   }
 
   let n = o.seed;
   for (const r of rooms) {
-    if (merged.has(r.id)) continue;
-    if (OUTSIDE.includes(r.type) && highUp) continue;
-    const fits = PHOTOS.filter((p) => p.as[r.type] !== undefined && p.furnish.includes(o.furnish));
+    if (merged.has(r.id) || mine.has(r.id)) continue;
+    const fits = PHOTOS.filter(
+      (p) =>
+        p.as[r.type] !== undefined &&
+        p.furnish.includes(o.furnish) &&
+        (!OUTSIDE.includes(r.type) || Boolean(p.high) === highUp),
+    );
     if (!fits.length) continue;
     const score = (p: Photo) =>
       (p.likes?.includes(o.view) ? 2 : 0) + (p.likes?.includes(style) ? 1 : 0) - (used.get(p.file) ?? 0) * 3;
@@ -289,7 +315,22 @@ export function realRoomTour(
   const target = (id: string) => merged.get(id) ?? id;
   const typeOf = (id: string) => rooms.find((x) => x.id === id)?.type;
   const result: PanoRoom[] = [];
+  const shown = (id: string) => picks.has(id) || mine.has(id);
   for (const r of rooms) {
+    const photo = mine.get(r.id);
+    if (photo) {
+      // a real photo of this very room, with the doors its owner marked
+      result.push({
+        id: r.id,
+        name: r.name,
+        src: photoUrl(photo.photo),
+        preview: photoUrl(photo.preview),
+        start: photo.start,
+        hotspots: photo.doors.map((d) => ({ ...d, to: target(d.to) })).filter((d) => d.to !== r.id && shown(d.to)),
+        sample: false,
+      });
+      continue;
+    }
     const pick = picks.get(r.id);
     if (!pick) continue;
     // where this room leads, including through a dining area merged into it
@@ -299,7 +340,7 @@ export function realRoomTour(
         own
           .flatMap((id) => rooms.find((x) => x.id === id)?.links ?? [])
           .map(target)
-          .filter((id) => id !== r.id && picks.has(id)),
+          .filter((id) => id !== r.id && shown(id)),
       ),
     ];
     const free = [...pick.photo.exits];
@@ -323,12 +364,13 @@ export function realRoomTour(
       preview: `/tours/${pick.photo.file}-preview.jpg`,
       start: pick.start,
       hotspots,
+      sample: true,
     });
   }
   // the visit starts in the living room
   const first = result.findIndex((p) => ["living", "lounge"].includes(typeOf(p.id) ?? "bedroom"));
   if (first > 0) result.unshift(...result.splice(first, 1));
-  return { rooms: result, sample: true };
+  return { rooms: result, sample: result.some((p) => p.sample) };
 }
 
 const rank = (t?: RoomType) => (t && OUTSIDE.includes(t) ? 0 : t === "kitchen" ? 1 : 2);

@@ -370,7 +370,12 @@ export default function PanoViewer({
           <span className="rounded-full bg-ink/85 px-3 py-1.5 text-xs font-semibold text-white">
             {title} · {room.name}
           </span>
-          {tour.sample && (
+          {room.sample === false && (
+            <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-emerald-600 px-3 py-1 text-[11px] font-semibold text-white">
+              <Info className="size-3.5" /> Real 360° photo of this home
+            </span>
+          )}
+          {(room.sample ?? tour.sample) && (
             <span className="inline-flex items-center gap-1.5 self-start rounded-full bg-white/90 px-3 py-1 text-[11px] font-medium text-ink">
               <Info className="size-3.5 text-gold" /> Real photos of similar
               rooms (sample), not this exact home

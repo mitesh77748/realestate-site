@@ -3,6 +3,15 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.33.0] – 2026-12-18 · Upload real 360° photos of each room
+
+- **360° photos of each room** in the listing editor, for owners and the team. Pick a room from the home's floor plan and upload the 360° JPG from any 360° camera or phone app. The browser checks it is a real 360° photo (2:1), shrinks it to 4096×2048 and sends it with a small preview.
+- **Mark the doors**: the photo is shown flat. Choose "This door leads to…" and click the door, then click where visitors should face first. The arrows appear exactly there in the 360° view.
+- In the 360° view, rooms with their own photo show it with a green **"Real 360° photo of this home"** label. Rooms without one still show a similar real room, labelled as a sample, so the tour fills in room by room as photos are added.
+- **Balconies on upper floors** now get real photos shot high up a building (a sea-facing apartment balcony and a city rooftop terrace), so no balcony is left out.
+- Fixed: the 360° view's full-screen button sat under the site menu, which hid the viewer's top bar. It now covers the whole screen.
+- Removing a listing also removes its 360° photos.
+
 ## [0.32.0] – 2026-12-15 · Real 360° photos in every home's 360° view
 
 - The **360° view** now opens on **real camera-shot 360° photos** of rooms like the listing's, not computer renders. You drag to look around and click the arrows on the photo's real doorways to walk from room to room, like Street View.

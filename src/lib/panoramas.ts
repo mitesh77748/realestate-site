@@ -16,6 +16,8 @@ export type PanoRoom = {
   preview: string;
   start: number;
   hotspots: PanoHotspot[];
+  /** True for a real photo of a similar room, false for a photo of this very home. */
+  sample?: boolean;
 };
 export type PanoTour = { rooms: PanoRoom[]; sample: boolean };
 

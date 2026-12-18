@@ -5,6 +5,7 @@ import Image from "next/image";
 import { useState, useSyncExternalStore } from "react";
 import { Box, Camera, Footprints, Layers, Play } from "lucide-react";
 import type { PanoTour } from "@/lib/panoramas";
+import type { ListingPano } from "@/lib/listing-types";
 import type { FloorPlan, LandPlot } from "@/lib/types";
 import type { TourStyle } from "@/lib/tour-style";
 
@@ -39,6 +40,7 @@ export function TourSection({
   matterportId,
   pano,
   style,
+  ownPanos,
 }: {
   plan?: FloorPlan;
   land?: LandPlot;
@@ -48,6 +50,8 @@ export function TourSection({
   pano?: PanoTour;
   /** How this home is furnished and what it looks out on. */
   style?: TourStyle;
+  /** Real 360° photos of this home's rooms (uploaded by its owner or the team). */
+  ownPanos?: ListingPano[];
 }) {
   const [clicked, setClicked] = useState(false);
   const has3D = Boolean(plan || land || matterportId);
@@ -103,7 +107,7 @@ export function TourSection({
               allowFullScreen
             />
           ) : (
-            <HomeTour3D plan={plan} land={land} title={title} style={style} />
+            <HomeTour3D plan={plan} land={land} title={title} style={style} ownPanos={ownPanos} />
           )
         ) : (
           <button

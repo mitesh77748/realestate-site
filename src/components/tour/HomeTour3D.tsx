@@ -30,6 +30,7 @@ import {
 import type { PanoTour } from "@/lib/panoramas";
 import PanoViewer from "./PanoViewer";
 import { realRoomTour, type RealRoomInput } from "@/lib/real-rooms";
+import type { ListingPano } from "@/lib/listing-types";
 import { LEVEL_HEIGHT, WALL_THICKNESS, isOutdoor, roomLevel } from "@/lib/plan-geometry";
 import type { FloorPlan, LandPlot } from "@/lib/types";
 import { furnishLabels, type FurnishLevel, type TourStyle } from "@/lib/tour-style";
@@ -178,12 +179,15 @@ export default function HomeTour3D({
   land,
   title,
   style,
+  ownPanos,
 }: {
   plan?: FloorPlan;
   land?: LandPlot;
   title: string;
   /** How this home is furnished and what it looks out on. */
   style?: TourStyle;
+  /** Real 360° photos of this home's rooms, shown before any similar photo. */
+  ownPanos?: ListingPano[];
 }) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const viewRef = useRef<HTMLDivElement>(null);
@@ -835,13 +839,17 @@ export default function HomeTour3D({
     const links = api()?.roomLinks();
     if (!links || !plan) return;
     const villa = plan.levels.length > 1 || (style?.storey ?? 0) === 0;
-    const tourData = realRoomTour(links, {
-      furnish: furnish ?? "semi",
-      view: style?.view ?? "city",
-      storey: style?.storey ?? 0,
-      villa,
-      seed: style?.seed ?? 7,
-    });
+    const tourData = realRoomTour(
+      links,
+      {
+        furnish: furnish ?? "semi",
+        view: style?.view ?? "city",
+        storey: style?.storey ?? 0,
+        villa,
+        seed: style?.seed ?? 7,
+      },
+      ownPanos,
+    );
     setReal({ key: streetKey, tour: tourData });
   };
   const openStreet = async () => {
@@ -1057,7 +1065,7 @@ export default function HomeTour3D({
 
       {/* 360° view, Street View style */}
       {streetOpen && (streetSource === "real" ? real : street) && (
-        <div className="absolute inset-0 z-20 bg-ink">
+        <div className="absolute inset-0 z-20 bg-ink has-[>.fixed]:z-[70]">
           {streetSource === "real" && real ? (
             real.tour.rooms.length > 0 ? (
               <PanoViewer key={`real-${real.key}`} tour={real.tour} title={title} />

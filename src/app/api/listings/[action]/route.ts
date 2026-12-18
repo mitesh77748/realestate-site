@@ -77,6 +77,42 @@ export async function POST(
     return ok({ listing });
   }
 
+  // A room's real 360° photo: the browser sends it already resized (4096×2048) with a small preview.
+  if (action === "pano") {
+    if (tooMany(`photo:${me.id}`, 60, 60 * 60_000))
+      return fail("Too many uploads. Try again later.", 429);
+    const form = await request.formData().catch(() => undefined);
+    const id = String(form?.get("id") ?? "");
+    const room = String(form?.get("room") ?? "").slice(0, 40);
+    const file = form?.get("file");
+    const preview = form?.get("preview");
+    if (!(file instanceof File) || !(preview instanceof File)) return fail("Choose a 360° photo.");
+    if (!/^[a-z0-9-]+$/i.test(room)) return fail("Choose the room.");
+    const mine = await changeListings((all) => all.find((l) => l.id === id && l.owner === me.id));
+    if (!mine) return fail("Listing not found.", 404);
+    const [big, small] = [await savePhoto(file), await savePhoto(preview)];
+    if ("error" in big || "error" in small) {
+      if ("name" in big) await deletePhoto(big.name!);
+      if ("name" in small) await deletePhoto(small.name!);
+      return fail(("error" in big ? big.error : small.error) ?? "Upload failed.");
+    }
+    let old: string[] = [];
+    const listing = await changeListings((all) => {
+      const l = all.find((x) => x.id === id && x.owner === me.id)!;
+      const panos = l.panos ?? [];
+      const prev = panos.find((p) => p.room === room);
+      if (prev) old = [prev.photo, prev.preview];
+      l.panos = [
+        ...panos.filter((p) => p.room !== room),
+        { room, photo: big.name!, preview: small.name!, start: prev?.start ?? 0.5, doors: prev?.doors ?? [] },
+      ];
+      l.updatedAt = new Date().toISOString();
+      return l;
+    });
+    await Promise.all(old.map(deletePhoto));
+    return ok({ listing });
+  }
+
   const b = ((await request.json().catch(() => ({}))) ?? {}) as Record<
     string,
     unknown
@@ -176,13 +212,57 @@ export async function POST(
       return ok({ listing });
     }
 
+    case "pano-doors": {
+      const room = typeof b.room === "string" ? b.room : "";
+      const frac = (v: unknown) => (typeof v === "number" && v >= 0 && v <= 1 ? v : undefined);
+      const doors = (Array.isArray(b.doors) ? b.doors : [])
+        .slice(0, 12)
+        .map((d: { to?: unknown; u?: unknown; v?: unknown }) => ({
+          to: typeof d?.to === "string" ? d.to.slice(0, 40) : "",
+          u: frac(d?.u),
+          v: frac(d?.v),
+        }))
+        .filter((d): d is { to: string; u: number; v: number } => Boolean(d.to) && d.u !== undefined && d.v !== undefined);
+      const start = frac(b.start);
+      const listing = await changeListings((all) => {
+        const l = all.find((x) => x.id === id && x.owner === me.id);
+        const p = l?.panos?.find((x) => x.room === room);
+        if (!l || !p) return undefined;
+        p.doors = doors;
+        if (start !== undefined) p.start = start;
+        l.updatedAt = new Date().toISOString();
+        return l;
+      });
+      if (!listing) return fail("Photo not found.", 404);
+      return ok({ listing });
+    }
+
+    case "remove-pano": {
+      const room = typeof b.room === "string" ? b.room : "";
+      let gone: string[] = [];
+      const listing = await changeListings((all) => {
+        const l = all.find((x) => x.id === id && x.owner === me.id);
+        const p = l?.panos?.find((x) => x.room === room);
+        if (l && p) {
+          gone = [p.photo, p.preview];
+          l.panos = l.panos!.filter((x) => x !== p);
+        }
+        return l;
+      });
+      if (!listing) return fail("Listing not found.", 404);
+      await Promise.all(gone.map(deletePhoto));
+      return ok({ listing });
+    }
+
     case "delete": {
       const gone = await changeListings((all) => {
         const i = all.findIndex((x) => x.id === id && x.owner === me.id);
         return i < 0 ? undefined : all.splice(i, 1)[0];
       });
       if (!gone) return fail("Listing not found.", 404);
-      await Promise.all(gone.photos.map(deletePhoto));
+      await Promise.all(
+        [...gone.photos, ...(gone.panos ?? []).flatMap((p) => [p.photo, p.preview])].map(deletePhoto),
+      );
       return ok();
     }
   }
