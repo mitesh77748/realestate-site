@@ -1,8 +1,8 @@
-import { autoappyReady, postToAutoappy } from "@/lib/autoappy";
+import { autoappyReady, postToAutoappy, sendWhatsApp } from "@/lib/autoappy";
 import { renderEmail, type EmailContent } from "@/lib/email";
 import { site } from "@/lib/site";
 import { isOptedOut } from "@/lib/optout";
-import { waNumber, waText } from "@/lib/whatsapp";
+import { waNumber } from "@/lib/whatsapp";
 
 /*
  * Emails to members (offer answers, application updates, new-home alerts). Sent through the same
@@ -58,11 +58,6 @@ export async function emailMember(
   await postToAutoappy({
     kind,
     email: to.email,
-    sendWhatsApp: wa ? "yes" : "no",
-    waTo: wa ?? "",
-    waName: waText(first),
-    waMessage: waText(`${m.heading.replace(/[.!]?$/, ".")} ${m.intro}`.slice(0, 600)),
-    waLink: link,
     noticeSubject: m.subject,
     noticeHtml: renderEmail({
       brand: site.name,
@@ -83,5 +78,14 @@ export async function emailMember(
       footer: `${site.name}. You get this because you have an account with us. Turn off new-home and saved-home emails any time on your account page (${new URL("/account", site.url)}).`,
     }),
   });
+  if (wa)
+    await sendWhatsApp({
+      to: wa,
+      text: `Hi ${first}, ${m.heading.replace(/[.!]?$/, ".")} ${m.intro}`.slice(0, 700),
+      button: "Open",
+      link,
+    }).catch((e) =>
+      console.error("[member] WhatsApp failed:", e instanceof Error ? e.message : e),
+    );
   return "sent" as const;
 }

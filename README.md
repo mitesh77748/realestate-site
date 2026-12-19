@@ -71,31 +71,11 @@ Every major change is a git tag with notes in [CHANGELOG.md](CHANGELOG.md). Run 
 
 ## WhatsApp updates through Auto Appy
 
-In India most people read WhatsApp, not email, so every customer message can also go on WhatsApp:
-enquiry confirmations, site-visit bookings and changes, offer replies, new homes for a saved search,
-and saved-home reminders. The team can also get every new enquiry on WhatsApp.
+Every WhatsApp the site sends (the sign-in code, the enquiry confirmation, member updates, the team alert and the replies to STOP/START) is one post of `kind: "wa"` to your Auto Appy workflow, with `waTo`, `waText`, `waFooter`, `waButton` and `waLink`. **One** Custom API step in the workflow (condition: `kind` is `wa`) sends it to Meta as an interactive message: the text, then the STOP line, with one button that opens the link. No Meta templates are needed.
 
-- Members choose it: "Send me updates on WhatsApp" at sign-up and on the account page. It needs a
-  mobile number. Nobody gets WhatsApp messages without saying yes, and a STOP reply ends them.
-- At most 5 updates a day to one person. A member with email turned off but WhatsApp on gets WhatsApp only.
-- The Auto Appy workflow "Website enquiry → emails + WhatsApp" sends them with four plain
-  **Custom API** steps that call Meta's official WhatsApp API directly
-  (`POST https://graph.facebook.com/v23.0/<Phone Number ID>/messages`). Each step shows the exact
-  message it sends, so it is easy to read and change:
-  - enquiry confirmation (template `enquiry_confirmation`, when kind = lead),
-  - member updates (template `aurelia_update`, when kind = notice or saved),
-  - team alert for new enquiries (template `aurelia_update`, to the team number),
-  - STOP reply confirmation (plain text, when kind = stop).
-  They stay Draft until the access token is added.
-
-To turn it on:
-1. In Meta WhatsApp Manager, create and get approved a **Utility** template named `aurelia_update`,
-   language English, body: `Hi {{1}}, {{2}} Details: {{3}} — Aurelia Estates. Reply STOP to stop WhatsApp messages.`
-   (also `enquiry_confirmation` for enquiries, if not done yet).
-2. In Auto Appy, open each of the four Custom API steps. In **Headers**, replace
-   `PASTE_YOUR_META_ACCESS_TOKEN_HERE` with your Meta access token (a permanent System User token
-   from Meta Business Settings). Keep the word `Bearer ` in front. Then set the steps Live.
-3. In `.env.local`: `AUTOAPPY_WHATSAPP=on`, and `LEAD_WHATSAPP_TO=` your team's WhatsApp number for enquiry alerts.
+1. Paste your Meta access token into that step's Authorization header (keep "Bearer " before it) and set the step Live.
+2. In `.env.local` set `AUTOAPPY_WHATSAPP=on` and `LEAD_WHATSAPP_TO=` (the team number).
+3. Interactive messages only reach people who messaged your WhatsApp number in the last 24 hours. While your Meta app is in test mode, add each test phone to Meta's allowed recipient list.
 
 ## WhatsApp confirmation to visitors (Meta WhatsApp Cloud API)
 

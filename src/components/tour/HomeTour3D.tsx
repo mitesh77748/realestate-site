@@ -229,14 +229,14 @@ export default function HomeTour3D({
     const width = () => Math.max(1, view.clientWidth);
     const height = () => Math.max(1, view.clientHeight);
 
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.setSize(width(), height());
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     // Neutral tone mapping keeps whites white and colours true, like a real-estate photo.
     renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.toneMappingExposure = 0.95;
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap; // cheaper than the soft filter, looks almost the same
     renderer.domElement.style.display = "block";
     renderer.domElement.style.touchAction = "none";
     view.appendChild(renderer.domElement);
@@ -712,13 +712,21 @@ export default function HomeTour3D({
     });
     ro.observe(view);
 
+    // Draw nothing while the 3D view is scrolled out of sight or the tab is in the background,
+    // so the rest of the page scrolls smoothly.
+    let onScreen = true;
+    const io = new IntersectionObserver(([e]) => {
+      onScreen = e.isIntersecting;
+    });
+    io.observe(view);
+
     // ---------- Render loop ----------
     const clock = new THREE.Clock();
     let first = true;
     let roomCheck = 0;
     renderer.setAnimationLoop(() => {
       const dt = Math.min(clock.getDelta(), 0.1);
-      if (capturing) return;
+      if (capturing || !onScreen || document.hidden) return;
 
       if (mode === "walk") {
         const k = (...names: string[]) => (names.some((n) => keys.has(n)) ? 1 : 0);
@@ -781,6 +789,7 @@ export default function HomeTour3D({
     return () => {
       renderer.setAnimationLoop(null);
       ro.disconnect();
+      io.disconnect();
       controls.dispose();
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);

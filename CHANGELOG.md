@@ -3,6 +3,11 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.45.0] – 2026-12-19 · One WhatsApp step, smoother scrolling and 3D
+
+- Auto Appy: the five WhatsApp steps are now one. The site sends each WhatsApp as its own "wa" message (code, enquiry confirmation, member update, team alert, STOP/START reply), so you paste the Meta token once. The canvas is laid out in rows with no unused steps.
+- Smoother scrolling: the 3D tour and the 360° viewer stop drawing while they are off screen or the tab is hidden, use a lower pixel ratio, and cheaper shadows. The sticky header no longer blurs what is behind it while you scroll.
+
 ## [0.44.0] – 2026-12-18 · STOP line on every WhatsApp message
 
 - Every WhatsApp message (code, enquiry confirmation, member updates, team alert) now ends with "Reply STOP to stop WhatsApp updates."

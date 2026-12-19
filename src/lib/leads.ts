@@ -6,7 +6,7 @@ import { site } from "@/lib/site";
 import { img } from "@/lib/images";
 import { renderEmail } from "@/lib/email";
 import { waNumber, waText } from "@/lib/whatsapp";
-import { autoappyReady, postToAutoappy } from "@/lib/autoappy";
+import { autoappyReady, postToAutoappy, sendWhatsApp } from "@/lib/autoappy";
 import { isOptedOut } from "@/lib/optout";
 
 export type Lead = {
@@ -313,10 +313,6 @@ export async function sendCode(
   await postToAutoappy({
     kind: "code",
     email,
-    sendWhatsApp: whatsapp ? "yes" : "no",
-    waTo: wa ?? "",
-    waCode: `Your ${site.name} code is ${code}. It works for 10 minutes. Never share it with anyone.\n\nReply STOP to stop WhatsApp updates.`,
-    waLink: site.url,
     code,
     codeSubject: `${code} is your ${site.name} code`,
     codeHtml: renderEmail({
@@ -330,6 +326,13 @@ export async function sendCode(
       footer: `${site.name}. If you did not ask for this code, you can ignore this email. Never share it with anyone.`,
     }),
   });
+  if (whatsapp && wa)
+    await sendWhatsApp({
+      to: wa,
+      text: `Your ${site.name} code is ${code}. It works for 10 minutes. Never share it with anyone.`,
+      button: "Open website",
+      link: site.url,
+    }).catch((e) => logFailure("code WhatsApp", e));
   return "sent" as const;
 }
 
@@ -424,16 +427,30 @@ export async function deliverLead(
       visitorEmail: confirmed ? "yes" : "no",
       visitorSubject: confirmation.subject,
       visitorHtml: confirmation.html,
-      sendWhatsApp: whatsapp ? "yes" : "no",
-      waTo: to ?? "",
-      ...whatsAppValues(lead),
-      // The team hears about every new enquiry on WhatsApp too (LEAD_WHATSAPP_TO, one number).
-      ...teamWhatsApp(lead),
     });
   } catch (e) {
     logFailure("delivery", e);
     return { ok: false, confirmed: false, whatsapp: false };
   }
+  // WhatsApp goes as separate messages so the one WhatsApp step in Autoappy can send each of them.
+  if (whatsapp && to) {
+    const v = whatsAppValues(lead);
+    await sendWhatsApp({
+      to,
+      text: `Hi ${v.waName}, thanks for your enquiry (ref ${v.waRef}). Home: ${v.waHome}. Price: ${v.waPrice}. You asked for: ${v.waAsked}. Your advisor: ${v.waAdvisor}.`,
+      button: "View the home",
+      link: v.waLink,
+    }).catch((e) => logFailure("enquiry WhatsApp", e));
+  }
+  // The team hears about every new enquiry on WhatsApp too (LEAD_WHATSAPP_TO, one number).
+  const t = teamWhatsApp(lead);
+  if (t.teamWhatsApp === "yes" && t.teamWaTo)
+    await sendWhatsApp({
+      to: t.teamWaTo,
+      text: `New ${t.teamWaMessage}`,
+      button: "Open admin",
+      link: t.teamWaLink ?? site.url,
+    }).catch((e) => logFailure("team WhatsApp", e));
   return { ok: true, confirmed, whatsapp };
 }
 

@@ -72,8 +72,8 @@ export default function PanoViewer({
     if (!box) return;
     const canvasHost = box.querySelector<HTMLDivElement>("[data-canvas]")!;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "high-performance" });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     canvasHost.appendChild(renderer.domElement);
     renderer.domElement.style.touchAction = "none";
@@ -81,7 +81,7 @@ export default function PanoViewer({
 
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(75, 1, 0.1, 100);
-    const geometry = new THREE.SphereGeometry(50, 96, 64);
+    const geometry = new THREE.SphereGeometry(50, 64, 40);
     geometry.scale(-1, 1, 1);
     const material = new THREE.MeshBasicMaterial({ color: 0xffffff });
     const sphere = new THREE.Mesh(geometry, material);
@@ -256,6 +256,13 @@ export default function PanoViewer({
     ro.observe(canvasHost);
     resize();
 
+    // Stop drawing while the viewer is scrolled out of sight or the tab is hidden.
+    let onScreen = true;
+    const io = new IntersectionObserver(([e]) => {
+      onScreen = e.isIntersecting;
+    });
+    io.observe(box);
+
     // ---------- Loop: camera, auto-rotate, hotspot positions ----------
     const target = new THREE.Vector3();
     const v = new THREE.Vector3();
@@ -265,6 +272,7 @@ export default function PanoViewer({
       raf = requestAnimationFrame(loop);
       const dt = Math.min(0.1, (now - last) / 1000);
       last = now;
+      if (!onScreen || document.hidden) return;
       if (autoOn && fade === 0 && now - lastInteract > 4000)
         view.lon += dt * 2.2;
       if (camera.fov !== view.fov) {
@@ -301,6 +309,7 @@ export default function PanoViewer({
     return () => {
       cancelAnimationFrame(raf);
       ro.disconnect();
+      io.disconnect();
       el.removeEventListener("pointerdown", onDown);
       el.removeEventListener("pointermove", onMove);
       el.removeEventListener("pointerup", onUp);

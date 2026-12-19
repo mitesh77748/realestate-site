@@ -30,7 +30,7 @@ export function Header() {
           </div>
         </div>
       </div>
-      <div className="border-b border-line bg-white/90 backdrop-blur-md">
+      <div className="border-b border-line bg-white/95">
         <div className="container-x flex h-16 items-center justify-between gap-6">
           <Logo />
           <nav className="hidden items-center gap-0.5 xl:flex" aria-label="Main">
