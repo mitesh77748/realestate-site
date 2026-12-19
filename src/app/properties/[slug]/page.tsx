@@ -291,18 +291,22 @@ export default async function PropertyPage({
               <p className="eyebrow">
                 {pano
                   ? "Virtual tour · 360° photos & 3D"
-                  : "Interactive 3D tour"}
+                  : p.land || p.matterportId
+                    ? "Interactive 3D tour"
+                    : "Interactive 3D walkthrough"}
               </p>
               <h2 className="h-section mt-2">
-                {p.land ? "Explore the plot in 3D" : "Walk through every room"}
+                {p.land ? "Explore the plot in 3D" : p.matterportId ? "Walk through every room" : "Walk through in 3D"}
               </h2>
             </div>
             <p className="max-w-md text-sm text-muted">
               {p.land
                 ? "See the plot boundaries, the buildable area and road access from any angle."
-                : pano
-                  ? "Look around real 360° photos room by room, or switch to the 3D model for the dollhouse view and floor plan."
-                  : "Built from this home's own layout: spin it in dollhouse view, walk room to room at eye level, or switch to the floor plan."}
+                : p.matterportId
+                  ? "A 3D scan of this home: walk room to room at eye level."
+                  : pano
+                    ? "Look around real 360° photos room by room, or switch to a scroll-through 3D walk of a furnished sample interior."
+                    : "Scroll to move through a furnished sample interior, from the entrance to the bathroom. It shows a style of finish, not this home's exact layout."}
             </p>
           </div>
           {style && (
@@ -319,9 +323,6 @@ export default async function PropertyPage({
               <span className="rounded-full bg-cream px-3 py-1.5">
                 {style.floor === "marble" ? "Marble" : style.floor === "wood" ? "Wooden" : "Vitrified tile"} flooring
                 {style.ac === "vrv" ? " · VRV air-conditioning" : style.ac === "split" ? " · split ACs" : ""}
-              </span>
-              <span className="rounded-full bg-cream px-3 py-1.5 text-muted">
-                Furniture switch in the tour shows it empty, semi or fully furnished
               </span>
             </div>
           )}

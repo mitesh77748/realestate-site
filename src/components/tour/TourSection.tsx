@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import { useState, useSyncExternalStore } from "react";
-import { Box, Camera, Footprints, Layers, Play } from "lucide-react";
+import { Box, Camera, Footprints, Layers, MousePointerClick, Play, Sofa } from "lucide-react";
 import type { PanoTour } from "@/lib/panoramas";
 import type { ListingPano } from "@/lib/listing-types";
 import type { FloorPlan, LandPlot } from "@/lib/types";
@@ -26,6 +26,10 @@ const PanoViewer = dynamic(() => import("./PanoViewer"), {
     </div>
   ),
 });
+
+// Homes get the scroll-driven walkthrough (a furnished sample interior, built in code); plots keep
+// the 3D plot model. See public/walkthrough/index.html.
+const WALKTHROUGH_SRC = `/walkthrough/index.html?embed=1&brand=${encodeURIComponent("Aurelia Estates")}&note=${encodeURIComponent("Sample interior · not this exact home")}`;
 
 const subscribeHash = (cb: () => void) => {
   window.addEventListener("hashchange", cb);
@@ -66,6 +70,7 @@ export function TourSection({
     () => false,
   );
   const started = clicked || fromHash;
+  const walk = !land && !matterportId;
 
   return (
     <div>
@@ -78,7 +83,7 @@ export function TourSection({
           {(
             [
               ["photos", Camera, "360° photos"],
-              ["model", Box, "3D model"],
+              ["model", Box, walk ? "3D walkthrough" : "3D model"],
             ] as const
           ).map(([id, Icon, label]) => (
             <button
@@ -104,6 +109,14 @@ export function TourSection({
               src={`https://my.matterport.com/show/?m=${encodeURIComponent(matterportId)}&play=1`}
               className="h-full w-full rounded-2xl border-0"
               allow="xr-spatial-tracking; fullscreen"
+              allowFullScreen
+            />
+          ) : walk ? (
+            <iframe
+              title={`3D walkthrough for ${title}`}
+              src={WALKTHROUGH_SRC}
+              className="h-full w-full rounded-2xl border-0 bg-[#17120e]"
+              allow="fullscreen"
               allowFullScreen
             />
           ) : (
@@ -140,17 +153,29 @@ export function TourSection({
               </span>
               <span>
                 <span className="block font-serif text-2xl sm:text-3xl">
-                  {photos ? "Step inside in 360°" : "Step inside in 3D"}
+                  {photos ? "Step inside in 360°" : walk ? "Walk through in 3D" : "Step inside in 3D"}
                 </span>
                 <span className="mt-1 block text-sm text-white/80">
                   {photos
                     ? "Real photos of every room. Look all around and walk from room to room."
-                    : land
+                    : walk
+                      ? "Scroll to walk through a furnished sample interior, room by room"
+                      : land
                       ? "Explore the plot, boundaries and road access"
                       : "See every room, walk through the home, switch floors"}
                 </span>
               </span>
-              {!photos && (
+              {!photos && walk && (
+                <span className="flex flex-wrap justify-center gap-2 text-xs font-semibold">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5">
+                    <MousePointerClick className="size-3.5" /> Click, then scroll
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5">
+                    <Sofa className="size-3.5" /> 7 furnished spaces
+                  </span>
+                </span>
+              )}
+              {!photos && !walk && (
                 <span className="flex flex-wrap justify-center gap-2 text-xs font-semibold">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1.5 backdrop-blur">
                     <Box className="size-3.5" /> Dollhouse

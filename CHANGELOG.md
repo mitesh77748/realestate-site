@@ -3,6 +3,11 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.49.0] – 2026-12-19 · Scroll-through 3D walkthrough on property pages
+
+- New: a scroll-driven 3D walkthrough of a furnished sample interior (entrance bar, lounge, living room, dining & kitchen, art gallery, bedroom, marble bathroom). Scroll, swipe, drag or use the arrow keys to move the camera forward and back. Built entirely in code, one file: public/walkthrough/index.html (also opens on its own at /walkthrough/index.html).
+- Property pages show it in place of the 3D model for homes, clearly labelled "Sample interior · not this exact home". On the page it only takes over scrolling after you click it, and lets go when the mouse leaves or you press Esc. Plots and 3D scans keep their own viewers; 360° photos are unchanged.
+
 ## [0.48.0] – 2026-12-19 · "This home's layout" 360° prepares faster
 
 - The slow maths that joins the six views of a room into one 360° picture is now done once instead of for every room, so all rooms are ready about a fifth sooner (about 30 s down to 23 s in our test).
