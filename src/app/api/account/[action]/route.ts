@@ -1,4 +1,5 @@
 import { noteSaved } from "@/lib/saved-reminders";
+import { heartReminders } from "@/lib/wa-automations";
 import { NextResponse } from "next/server";
 import { checkCode } from "@/lib/otp";
 import { checkEmail, checkPhone, formatPhone } from "@/lib/verify";
@@ -407,9 +408,12 @@ export async function POST(
             ].slice(0, 10);
         return x;
       });
-      await noteSaved(u.id, u.saved).catch((e) =>
-        console.error("[saved] could not note saved homes:", e),
-      );
+      const hearted = await noteSaved(u.id, u.saved).catch((e) => {
+        console.error("[saved] could not note saved homes:", e);
+        return [];
+      });
+      // Only for homes hearted now, not for the first sync of an old list from another device.
+      if (replace) await heartReminders(u, hearted);
       return ok({ user: publicUser(u) });
     }
 

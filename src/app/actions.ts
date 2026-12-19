@@ -1,17 +1,14 @@
 "use server";
 
 import {
-  canEmail,
   deliverLead,
   leadRef,
-  sendCode,
   topicLabel,
   type Lead,
 } from "@/lib/leads";
 import { getProperty } from "@/data/properties";
 import { findByEmail, recordEnquiry } from "@/lib/users";
 import { istIso, newVisit, visitTimeError, whenText } from "@/lib/visits";
-import { checkCode, newCode } from "@/lib/otp";
 import { checkEmail, checkPhone, formatPhone } from "@/lib/verify";
 
 type Field =
@@ -90,58 +87,7 @@ export async function sendLead(
   }
 
   lead.phone = formatPhone(lead.phone);
-  const { name, email, phone, address, message, viewing } = lead;
-  const visitAt = get("visitAt");
-  const values = { name, email, phone, address, message, viewing, visitAt };
-
-  // Prove the email is theirs: we email a 6-digit code and they type it in.
-  if (canEmail()) {
-    const token = get("token");
-    const code = get("code").replace(/\D/g, "");
-    const result =
-      token && !get("resend") ? checkCode(token, lead.email, code) : "invalid";
-    if (result === "wrong")
-      return {
-        ok: false,
-        step: "code",
-        token,
-        message: "",
-        errors: {
-          code: "That code is not right. Please check the email and try again.",
-        },
-        values,
-      };
-    if (result !== "ok") {
-      const fresh = newCode(lead.email);
-      const sent = await sendCode(lead.email, fresh.code, undefined, lead.phone).catch((e) => {
-        console.error(
-          "[lead] code email failed:",
-          e instanceof Error ? e.message : e,
-        );
-        return "failed" as const;
-      });
-      if (sent === "sent")
-        return {
-          ok: false,
-          step: "code",
-          token: fresh.token,
-          message:
-            result === "expired"
-              ? "That code expired, so we sent a new one."
-              : `We sent a 6-digit code to ${lead.email}. Enter it below to send your enquiry.`,
-          values,
-        };
-      return {
-        ok: false,
-        message:
-          sent === "limit"
-            ? "Too many codes were sent to this email today. Please call or WhatsApp us instead."
-            : "We couldn't email a code just now. Please try again, or call or WhatsApp us.",
-        values,
-      };
-    }
-  }
-
+  // No email or WhatsApp code: the enquiry goes straight through.
   const note = lead.message;
   if (visitIso)
     lead.message = `Preferred time: ${whenText(visitIso)}${note ? `\n${note}` : ""}`;

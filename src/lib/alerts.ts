@@ -10,6 +10,8 @@ import { site } from "@/lib/site";
 import { jsonList } from "@/lib/store";
 import type { Property } from "@/lib/types";
 import { allUsers } from "@/lib/users";
+import { getProperty } from "@/data/properties";
+import { lookingFor, newProjectBlast } from "@/lib/wa-automations";
 
 /*
  * New-home alerts: when a listing goes live, every member who searched for something like it in
@@ -143,7 +145,48 @@ export async function alertForListing(l: OwnerListing) {
       "Automation",
       `told ${count} member${count === 1 ? "" : "s"} about “${l.title}”`,
     );
+  // A new project: WhatsApp everyone looking to buy (or rent), not only matching searches.
+  if (l.launch) await blastProject(`o-${l.id}`).catch((e) =>
+    console.error("[project] blast failed:", e instanceof Error ? e.message : e),
+  );
   return count;
+}
+
+/**
+ * Bulk WhatsApp about a new project to every member looking to buy (sale) or rent (rent), through
+ * the Auto Appy "New project alert" workflow. ref is a listing slug or "o-<owner listing id>".
+ */
+export async function blastProject(ref: string) {
+  let p: (Property & { href: string; id: string }) | undefined;
+  let owner = "";
+  if (ref.startsWith("o-")) {
+    const l = (await allListings()).find((x) => `o-${x.id}` === ref && x.status === "live");
+    if (l) {
+      p = { ...asProperty(l), href: `/owners/${l.id}`, id: ref };
+      owner = l.owner;
+    }
+  } else {
+    const s = getProperty(ref);
+    if (s) p = { ...s, href: `/properties/${s.slug}`, id: s.slug };
+  }
+  if (!p) return 0;
+  const since = Date.now() - 90 * 86_400_000;
+  const [users, history, listings] = await Promise.all([allUsers(), searchLog.read(), allListings()]);
+  const purposeOf = (slug: string) =>
+    getProperty(slug)?.purpose ?? listings.find((l) => `o-${l.id}` === slug)?.purpose;
+  const members = users
+    .filter((u) => u.verified && u.id !== owner)
+    .map((user) => ({
+      user,
+      wants: lookingFor(
+        user,
+        history.filter((h) => h.uid === user.id && Date.parse(h.at) > since).map((h) => h.query),
+        purposeOf,
+      ),
+    }));
+  const n = await newProjectBlast(p, members);
+  if (n) await log("Automation", `sent WhatsApp about new project “${p.title}” to ${n} member${n === 1 ? "" : "s"}`);
+  return n;
 }
 
 /** Daily sweep: alerts for every live listing from the last 30 days that people haven't heard about yet. */

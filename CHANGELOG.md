@@ -3,6 +3,13 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.52.0] – 2026-12-19 · WhatsApp reminders for hearted homes, new-project WhatsApp alerts, and no code on enquiries
+
+- Heart a home and, two days later (set with HEART_REMINDER_DELAY), you get a WhatsApp reminder with the home's name, price, place, link and picture. It runs in a new Auto Appy workflow, "Aurelia – Saved home (heart) reminder on WhatsApp", using the approved template aurelia_saved_reminder. The site's own saved-home reminders now stay on email when this is on.
+- When a new project goes live, everyone looking to buy (for a sale project) or rent (for a rental) gets a WhatsApp with the project's picture, through the Auto Appy workflow "Aurelia – New project alert (bulk WhatsApp)" and the template aurelia_new_project. Each number hears about each project once. The team can also send it for any listing from the dashboard (action project-blast).
+- Only members who said yes to WhatsApp, have a valid mobile and haven't replied STOP get these. While WA_TEST_TO is set, everything goes to that one test number.
+- The enquiry form no longer asks for an email code; enquiries go straight through.
+
 ## [0.51.0] – 2026-12-19 · Photo-style picture of each listing's building
 
 - Every listing page has a new "The building" section with a photo-style picture of the building, made with Muse from the listing's own details: its type, city, setting and look (towers by the sea, lake or golf course, the villa with its pool, the row of houses, the office, showroom and warehouse, and the plot in its layout).

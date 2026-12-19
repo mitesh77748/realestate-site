@@ -10,7 +10,7 @@ import {
   toCsv,
 } from "@/lib/listings";
 import { allUsers, change as changeUsers, isAdmin } from "@/lib/users";
-import { alertForListing } from "@/lib/alerts";
+import { alertForListing, blastProject } from "@/lib/alerts";
 import { log, notify, readActivity } from "@/lib/events";
 import { FLAGS, getFlags, setFlag, type Flag } from "@/lib/flags";
 import { dataFiles, JOBS, jobRuns, runJob, type Job } from "@/lib/jobs";
@@ -303,6 +303,15 @@ export async function POST(
     const b = (await request.json().catch(() => ({}))) as { job?: string };
     if (!b.job || !(b.job in JOBS)) return fail("No such job.", 404);
     return ok(await runJob(b.job as Job, me.name));
+  }
+
+  // Bulk WhatsApp about a project (listing slug or "o-<owner listing id>") through Auto Appy.
+  if (action === "project-blast") {
+    const b = (await request.json().catch(() => ({}))) as { ref?: string };
+    if (!b.ref) return fail("Which project?", 400);
+    const sent = await blastProject(b.ref);
+    await log(me.name, `sent the new-project WhatsApp for ${b.ref} (${sent})`);
+    return ok({ sent });
   }
 
   if (action === "report-act") {

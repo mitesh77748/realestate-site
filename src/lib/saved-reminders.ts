@@ -11,6 +11,7 @@ import { site } from "@/lib/site";
 import { jsonList } from "@/lib/store";
 import type { Property } from "@/lib/types";
 import { allUsers, type User } from "@/lib/users";
+import { heartAutomationOn } from "@/lib/wa-automations";
 
 /*
  * Saved-home reminders: the "you left something in your basket" email for homes. A member who
@@ -66,14 +67,18 @@ function homeFor(slug: string, owners: Map<string, Home>): Home | undefined {
   return owners.get(slug);
 }
 
-/** Notes newly saved homes (called when the account's Saved list changes) so the clock starts now. */
+/**
+ * Notes newly saved homes (called when the account's Saved list changes) so the clock starts now.
+ * Returns the homes that were not saved before, for the WhatsApp heart reminder.
+ */
 export async function noteSaved(uid: string, slugs: string[]) {
   const owners = await ownerHomes();
+  const added: Home[] = [];
   await tracked.change((list) => {
     const have = new Set(list.map((e) => e.key));
     for (const s of slugs) {
       const h = homeFor(s, owners);
-      if (h && !have.has(`${uid}:${s}`))
+      if (h && !have.has(`${uid}:${s}`) && added.push(h))
         list.unshift({
           key: `${uid}:${s}`,
           first: new Date().toISOString(),
@@ -82,6 +87,7 @@ export async function noteSaved(uid: string, slugs: string[]) {
         });
     }
   });
+  return added;
 }
 
 async function ownerHomes() {
@@ -321,7 +327,8 @@ export async function savedReminderSweep(now = Date.now(), anyTime = false) {
 
     await notify(uid, mail.subject, h.href);
     if (u.alerts || u.whatsapp) {
-      const r = await emailMember({ ...u, email: u.alerts ? u.email : "" }, mail, "saved").catch((err) => {
+      // WhatsApp reminders come from the Auto Appy heart workflow when it is set up.
+      const r = await emailMember({ ...u, email: u.alerts ? u.email : "", whatsapp: u.whatsapp && !heartAutomationOn() }, mail, "saved").catch((err) => {
         console.error(
           "[saved] email failed:",
           err instanceof Error ? err.message : err,
