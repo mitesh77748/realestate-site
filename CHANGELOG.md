@@ -3,6 +3,10 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.48.0] – 2026-12-19 · "This home's layout" 360° prepares faster
+
+- The slow maths that joins the six views of a room into one 360° picture is now done once instead of for every room, so all rooms are ready about a fifth sooner (about 30 s down to 23 s in our test).
+
 ## [0.47.0] – 2026-12-19 · 360° layout pictures no longer vanish
 
 - "This home's layout" 360° pictures could turn into "This room's photo didn't load" with broken thumbnails when the page reloaded part of itself or the button was pressed twice quickly. Pictures in use are no longer freed early, and a second press while rooms are being prepared is ignored.

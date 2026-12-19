@@ -450,8 +450,13 @@ export default function HomeTour3D({
       if (u < 0) u += 1;
       return { u, v: Math.acos(dy / len) / Math.PI };
     };
-    const stitch = (pix: Uint8ClampedArray[], out: ImageData) => {
-      const o = out.data;
+    // Which cube-face pixel feeds each panorama pixel never changes, so it is worked out once
+    // (the slow trigonometry) and every room afterwards only copies pixels.
+    let srcFace: Uint8Array | null = null;
+    let srcPix: Uint32Array | null = null;
+    const buildMap = () => {
+      const fa = new Uint8Array(PANO_W * PANO_H);
+      const sp = new Uint32Array(PANO_W * PANO_H);
       for (let y = 0; y < PANO_H; y++) {
         const th = ((y + 0.5) / PANO_H) * Math.PI;
         const st = Math.sin(th);
@@ -470,15 +475,20 @@ export default function HomeTour3D({
           const py = (dx * F.u.x + dy * F.u.y + dz * F.u.z) / depth;
           const cx = Math.min(FACE - 1, Math.max(0, Math.floor(((px + 1) / 2) * FACE)));
           const cy = Math.min(FACE - 1, Math.max(0, Math.floor(((1 - py) / 2) * FACE)));
-          const si = (cy * FACE + cx) * 4;
-          const di = (y * PANO_W + x) * 4;
-          const p = pix[i];
-          o[di] = p[si];
-          o[di + 1] = p[si + 1];
-          o[di + 2] = p[si + 2];
-          o[di + 3] = 255;
+          fa[y * PANO_W + x] = i;
+          sp[y * PANO_W + x] = (cy * FACE + cx) * 4;
         }
       }
+      srcFace = fa;
+      srcPix = sp;
+    };
+    const stitch = (pix: Uint8ClampedArray[], out: ImageData) => {
+      if (!srcFace || !srcPix) buildMap();
+      const fa = srcFace!;
+      const sp = srcPix!;
+      const o = new Uint32Array(out.data.buffer);
+      const faces32 = pix.map((p) => new Uint32Array(p.buffer, p.byteOffset, p.byteLength >> 2));
+      for (let k = 0; k < fa.length; k++) o[k] = faces32[fa[k]][sp[k] >> 2] | 0xff000000;
     };
     const toUrl = (c: HTMLCanvasElement, q: number) =>
       new Promise<string>((res) => c.toBlob((b) => res(b ? URL.createObjectURL(b) : c.toDataURL("image/jpeg", q)), "image/jpeg", q));
