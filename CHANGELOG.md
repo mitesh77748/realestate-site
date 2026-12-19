@@ -3,6 +3,10 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.52.2] – 2026-12-19 · WhatsApp templates on the real account
+
+- The templates aurelia_saved_reminder and aurelia_new_project were submitted to Meta from Auto Appy (Create message template) on the real WhatsApp account. Auto Appy makes text templates, so each automation now sends the template and then the picture as a second Cloud API message. The picture only arrives while the person's 24-hour window is open.
+
 ## [0.52.1] – 2026-12-19 · WhatsApp automations send through WhatsApp Cloud API
 
 - The heart reminder and new-project alert now send through WhatsApp Cloud API (a Custom API step in Auto Appy) as one template message with the property picture as its image header, which also reaches people outside the 24-hour window.

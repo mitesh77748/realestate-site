@@ -10,8 +10,9 @@ import { waNumber, waText } from "@/lib/whatsapp";
 
 /*
  * Two WhatsApp automations that run in Auto Appy (each is its own workflow with a webhook). Each
- * sends through WhatsApp Cloud API (a Custom API step) as an approved template with the picture
- * as its image header, so it is delivered even outside the 24-hour window:
+ * sends through WhatsApp Cloud API (Custom API steps): the approved text template (made with Auto
+ * Appy's Create message template step on the real WhatsApp account), then the picture. WhatsApp
+ * only delivers the picture while the person's 24-hour window is open; the template always goes:
  *
  *   AUTOAPPY_HEART_URL        "Aurelia – Saved home (heart) reminder on WhatsApp"
  *                             The site posts once when a member hearts a home. Auto Appy waits
