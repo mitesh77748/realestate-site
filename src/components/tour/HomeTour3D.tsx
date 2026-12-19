@@ -890,20 +890,42 @@ export default function HomeTour3D({
     );
     setReal({ key: streetKey, tour: tourData });
   };
+  const streetBusy = useRef(false);
   const openStreet = async () => {
     setStreetSource("model");
     setStreetOpen(true);
+    if (streetBusy.current) return;
     if (street && street.key === streetKey && (street.tour || street.total)) return;
     const key = streetKey;
+    streetBusy.current = true;
     setStreet({ key, done: 0, total: 0 });
     // The living room (or the entrance) first, so the view opens where a visit would start.
-    const tourData = await api()?.panoramas((done, total, t) => setStreet({ key, tour: t, done, total }));
+    let tourData: PanoTour | undefined;
+    try {
+      tourData = await api()?.panoramas((done, total, t) => setStreet({ key, tour: t, done, total }));
+    } finally {
+      streetBusy.current = false;
+    }
     if (tourData) setStreet({ key, tour: tourData, done: tourData.rooms.length, total: tourData.rooms.length });
   };
   // Free the old panoramas when new ones replace them or the tour closes.
+  // The cleanup waits a moment and is cancelled if the same pictures are still in use, so a hot
+  // reload or a re-run of this effect never frees pictures that are on screen.
+  const freeTimer = useRef<{ t: PanoTour | undefined; id: number } | null>(null);
   useEffect(() => {
     const t = street?.tour;
-    return () => t?.rooms.forEach((r) => [r.src, r.preview].forEach((u) => u.startsWith("blob:") && URL.revokeObjectURL(u)));
+    if (freeTimer.current && freeTimer.current.t === t) {
+      window.clearTimeout(freeTimer.current.id);
+      freeTimer.current = null;
+    }
+    return () => {
+      if (!t) return;
+      const id = window.setTimeout(() => {
+        t.rooms.forEach((r) => [r.src, r.preview].forEach((u) => u.startsWith("blob:") && URL.revokeObjectURL(u)));
+        if (freeTimer.current?.id === id) freeTimer.current = null;
+      }, 1500);
+      freeTimer.current = { t, id };
+    };
   }, [street?.tour]);
     const levelRooms = rooms.filter((r) => r.level === level);
   const modeButtons: { id: Mode; label: string; icon: React.ElementType }[] = [

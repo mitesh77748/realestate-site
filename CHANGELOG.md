@@ -3,6 +3,10 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.47.0] – 2026-12-19 · 360° layout pictures no longer vanish
+
+- "This home's layout" 360° pictures could turn into "This room's photo didn't load" with broken thumbnails when the page reloaded part of itself or the button was pressed twice quickly. Pictures in use are no longer freed early, and a second press while rooms are being prepared is ignored.
+
 ## [0.46.0] – 2026-12-19 · 3D tour adapts to slower computers
 
 - The 3D tour now watches its own speed. If a computer's graphics chip can't keep up, it lowers the picture sharpness a step at a time, and finally drops the sun shadow, until movement is smooth again.
