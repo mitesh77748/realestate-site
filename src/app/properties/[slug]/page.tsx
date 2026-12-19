@@ -26,6 +26,8 @@ import { PropertyCard } from "@/components/PropertyCard";
 import { PropertyFacts } from "@/components/PropertyFacts";
 import { ShareButton } from "@/components/ShareButton";
 import { TourSection } from "@/components/tour/TourSection";
+import { BuildingRender } from "@/components/property/BuildingRender";
+import { renderFor } from "@/lib/renders";
 import { getAgent } from "@/data/agents";
 import { cityOf, getArea } from "@/data/areas";
 import { getProperty, properties } from "@/data/properties";
@@ -144,6 +146,7 @@ export default async function PropertyPage({
   const pano = panoTourFor(p);
   const style = p.floorPlan && !p.land ? tourStyleOf(p) : undefined;
   const walk = p.matterportId ? undefined : walkSpecFor(p, style ?? (p.land ? undefined : tourStyleOf(p)));
+  const render = renderFor(p.slug);
   const tour = has3DTour(p) || Boolean(pano) || Boolean(walk);
   const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]}`;
   const whatsapp = agent
@@ -284,6 +287,8 @@ export default async function PropertyPage({
           hasPlan={Boolean(p.floorPlan)}
         />
       </div>
+
+      {render && <BuildingRender src={render} title={p.title} land={Boolean(p.land)} />}
 
       {/* 3D tour */}
       {tour && (

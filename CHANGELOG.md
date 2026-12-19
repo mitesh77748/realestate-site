@@ -3,6 +3,11 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.51.0] – 2026-12-19 · Photo-style picture of each listing's building
+
+- Every listing page has a new "The building" section with a photo-style picture of the building, made with Muse from the listing's own details: its type, city, setting and look (towers by the sea, lake or golf course, the villa with its pool, the row of houses, the office, showroom and warehouse, and the plot in its layout).
+- Each picture is clearly labelled as an AI impression and not the actual building. The towers show the right look but not their exact number of floors.
+
 ## [0.50.0] – 2026-12-19 · Each listing's own 3D walkthrough and an outside view of its building
 
 - The 3D walkthrough is now built from each listing's own floor plan instead of one sample interior: its rooms in walking order (each bathroom, closet and balcony straight after the room it opens from), their sizes, its flooring (marble, wood or vitrified tile), how it is furnished (unfurnished, semi or fully furnished, as listed), its AC and fans, and the view from its windows at its real floor height. Two-storey homes show which floor you are on. Offices, shops and warehouses get desks and meeting rooms, shop shelves, or racking and loading bays.
