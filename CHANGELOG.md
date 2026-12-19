@@ -3,6 +3,10 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.46.0] – 2026-12-19 · 3D tour adapts to slower computers
+
+- The 3D tour now watches its own speed. If a computer's graphics chip can't keep up, it lowers the picture sharpness a step at a time, and finally drops the sun shadow, until movement is smooth again.
+
 ## [0.45.0] – 2026-12-19 · One WhatsApp step, smoother scrolling and 3D
 
 - Auto Appy: the five WhatsApp steps are now one. The site sends each WhatsApp as its own "wa" message (code, enquiry confirmation, member update, team alert, STOP/START reply), so you paste the Meta token once. The canvas is laid out in rows with no unused steps.

@@ -724,9 +724,38 @@ export default function HomeTour3D({
     const clock = new THREE.Clock();
     let first = true;
     let roomCheck = 0;
+    // Adaptive quality: on a slow graphics chip the picture gets a little less sharp (and finally
+    // loses the sun shadow) until it keeps up, instead of stuttering.
+    let ratio = renderer.getPixelRatio();
+    let slowTime = 0;
+    let slowFrames = 0;
     renderer.setAnimationLoop(() => {
-      const dt = Math.min(clock.getDelta(), 0.1);
-      if (capturing || !onScreen || document.hidden) return;
+      const raw = clock.getDelta();
+      const dt = Math.min(raw, 0.1);
+      if (capturing || !onScreen || document.hidden) {
+        slowTime = 0;
+        slowFrames = 0;
+        return;
+      }
+      if (raw < 0.2) {
+        slowTime += raw;
+        slowFrames++;
+      }
+      if (slowTime > 1.5) {
+        const avg = slowTime / slowFrames;
+        slowTime = 0;
+        slowFrames = 0;
+        if (avg > 0.026) {
+          if (ratio > 0.8) {
+            ratio = Math.max(0.75, ratio - 0.25);
+            renderer.setPixelRatio(ratio);
+            composer.setPixelRatio(ratio);
+            composer.setSize(width(), height());
+          } else if (sun.castShadow) {
+            sun.castShadow = false;
+          }
+        }
+      }
 
       if (mode === "walk") {
         const k = (...names: string[]) => (names.some((n) => keys.has(n)) ? 1 : 0);
