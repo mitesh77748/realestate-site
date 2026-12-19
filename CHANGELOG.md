@@ -3,6 +3,11 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.52.1] – 2026-12-19 · WhatsApp automations send through WhatsApp Cloud API
+
+- The heart reminder and new-project alert now send through WhatsApp Cloud API (a Custom API step in Auto Appy) as one template message with the property picture as its image header, which also reaches people outside the 24-hour window.
+- Phone numbers go to Auto Appy in the digits-only form Cloud API wants (919820012345).
+
 ## [0.52.0] – 2026-12-19 · WhatsApp reminders for hearted homes, new-project WhatsApp alerts, and no code on enquiries
 
 - Heart a home and, two days later (set with HEART_REMINDER_DELAY), you get a WhatsApp reminder with the home's name, price, place, link and picture. It runs in a new Auto Appy workflow, "Aurelia – Saved home (heart) reminder on WhatsApp", using the approved template aurelia_saved_reminder. The site's own saved-home reminders now stay on email when this is on.

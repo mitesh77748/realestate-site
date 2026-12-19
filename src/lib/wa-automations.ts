@@ -9,16 +9,18 @@ import type { User } from "@/lib/users";
 import { waNumber, waText } from "@/lib/whatsapp";
 
 /*
- * Two WhatsApp automations that run in Auto Appy (each is its own workflow with a webhook):
+ * Two WhatsApp automations that run in Auto Appy (each is its own workflow with a webhook). Each
+ * sends through WhatsApp Cloud API (a Custom API step) as an approved template with the picture
+ * as its image header, so it is delivered even outside the 24-hour window:
  *
  *   AUTOAPPY_HEART_URL        "Aurelia – Saved home (heart) reminder on WhatsApp"
  *                             The site posts once when a member hearts a home. Auto Appy waits
  *                             (HEART_REMINDER_DELAY, default "2 days"), then sends the approved
- *                             template "aurelia_saved_reminder" and the home's picture.
+ *                             template "aurelia_saved_reminder" with the home's picture.
  *   AUTOAPPY_NEW_PROJECT_URL  "Aurelia – New project alert (bulk WhatsApp)"
  *                             When a new project goes live, the site posts once per member who is
  *                             looking to buy (for a sale project) or rent (for a rental), and Auto
- *                             Appy sends the template "aurelia_new_project" and the project's picture.
+ *                             Appy sends the template "aurelia_new_project" with the project's picture.
  *
  * Messages only go to members who said yes to WhatsApp, have a valid mobile number and haven't
  * replied STOP. While WA_TEST_TO is set (a test number has only one allowed recipient), every
@@ -27,7 +29,7 @@ import { waNumber, waText } from "@/lib/whatsapp";
 
 const testTo = () => {
   const t = (process.env.WA_TEST_TO ?? "").replace(/[^\d]/g, "");
-  return t ? `+${t}` : undefined;
+  return t || undefined;
 };
 
 async function recipient(u: Pick<User, "phone" | "whatsapp">) {
@@ -36,7 +38,7 @@ async function recipient(u: Pick<User, "phone" | "whatsapp">) {
   if (!u.whatsapp || !u.phone) return undefined;
   const n = waNumber(u.phone);
   if (!n || (await isOptedOut(n))) return undefined;
-  return `+${n}`;
+  return n; // digits only, e.g. 919820012345 (the form WhatsApp Cloud API wants)
 }
 
 async function post(url: string | undefined, payload: Record<string, string>) {
