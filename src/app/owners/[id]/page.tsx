@@ -13,6 +13,7 @@ import { getListing } from "@/lib/listings";
 import { photoUrl, placeLine } from "@/lib/listing-types";
 import { TourSection } from "@/components/tour/TourSection";
 import { planFor } from "@/lib/plan-generator";
+import { walkSpecFor } from "@/lib/walk-spec";
 import { furnishIncludes, furnishLabels, tourStyleFor } from "@/lib/tour-style";
 
 export async function generateMetadata({
@@ -67,6 +68,9 @@ async function Listing({ params }: Pick<PageProps<"/owners/[id]">, "params">) {
   const plan = planFor({ type: l.type, beds: l.beds, baths: l.baths, sqft: l.sqft, text });
   const style = plan
     ? tourStyleFor({ id: l.id, type: l.type, furnishing: l.furnishing, floor: l.floor, text })
+    : undefined;
+  const walk = plan
+    ? walkSpecFor({ slug: l.id, type: l.type, title: l.title, floorPlan: plan, floor: l.floor, beds: l.beds, baths: l.baths, sqft: l.sqft }, style)
     : undefined;
   const facts: [string, string][] = [
     ["Type", typeLabels[l.type]],
@@ -146,8 +150,8 @@ async function Listing({ params }: Pick<PageProps<"/owners/[id]">, "params">) {
               <h2 className="font-serif text-2xl">Walk through in 3D</h2>
               <p className="mt-1 mb-4 text-sm text-muted">
                 Built from this home&apos;s rooms and size. {furnishLabels[style.furnishing]}
-                {style.listed ? "" : " (assumed)"}: {furnishIncludes[style.furnishing]}. Use the
-                furniture switch to see it empty or fully furnished.
+                {style.listed ? "" : " (assumed)"}: {furnishIncludes[style.furnishing]}. Walk inside room by
+                room, see the building from outside, or open the 3D floor model.
               </p>
               <TourSection
                 plan={plan}
@@ -155,6 +159,7 @@ async function Listing({ params }: Pick<PageProps<"/owners/[id]">, "params">) {
                 poster={l.photos[0] ? photoUrl(l.photos[0]) : ""}
                 style={style}
                 ownPanos={l.panos}
+                walk={walk}
               />
             </section>
           )}

@@ -3,6 +3,12 @@
 Every major change to the site is saved as a version. Each version is a git tag
 (`git tag -n` lists them, `git checkout v0.2.0` opens an old one).
 
+## [0.50.0] – 2026-12-19 · Each listing's own 3D walkthrough and an outside view of its building
+
+- The 3D walkthrough is now built from each listing's own floor plan instead of one sample interior: its rooms in walking order (each bathroom, closet and balcony straight after the room it opens from), their sizes, its flooring (marble, wood or vitrified tile), how it is furnished (unfurnished, semi or fully furnished, as listed), its AC and fans, and the view from its windows at its real floor height. Two-storey homes show which floor you are on. Offices, shops and warehouses get desks and meeting rooms, shop shelves, or racking and loading bays.
+- New "Outside" view: a 3D impression of the building the listing is in, with its street, trees and neighbours. Apartments and penthouses show a tower with the right number of floors and the home's floor highlighted; villas, houses and row houses show the house on its plot (row houses as one of a row); offices, showrooms and warehouses get their own building types. Drag to look around.
+- Property and owner-listing pages now offer Walk inside, Outside, 3D floor model and (where there are some) 360° photos. Both 3D views are labelled as an artistic impression built from the listing's details. Plots keep the plot model.
+
 ## [0.49.0] – 2026-12-19 · Scroll-through 3D walkthrough on property pages
 
 - New: a scroll-driven 3D walkthrough of a furnished sample interior (entrance bar, lounge, living room, dining & kitchen, art gallery, bedroom, marble bathroom). Scroll, swipe, drag or use the arrow keys to move the camera forward and back. Built entirely in code, one file: public/walkthrough/index.html (also opens on its own at /walkthrough/index.html).

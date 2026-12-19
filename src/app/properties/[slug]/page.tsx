@@ -46,6 +46,7 @@ import {
 } from "@/lib/format";
 import { panoTourFor } from "@/lib/panoramas";
 import { tourStyleOf } from "@/lib/tour-for";
+import { walkSpecFor } from "@/lib/walk-spec";
 import { furnishIncludes, furnishLabels, viewLabels } from "@/lib/tour-style";
 import { similarProperties } from "@/lib/search";
 
@@ -141,8 +142,9 @@ export default async function PropertyPage({
   const city = cityOf(p.area);
   const similar = similarProperties(p);
   const pano = panoTourFor(p);
-  const tour = has3DTour(p) || Boolean(pano);
   const style = p.floorPlan && !p.land ? tourStyleOf(p) : undefined;
+  const walk = p.matterportId ? undefined : walkSpecFor(p, style ?? (p.land ? undefined : tourStyleOf(p)));
+  const tour = has3DTour(p) || Boolean(pano) || Boolean(walk);
   const ordinal = (n: number) => `${n}${["th", "st", "nd", "rd"][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10 < 4 ? n % 10 : 0]}`;
   const whatsapp = agent
     ? `https://wa.me/${agent.whatsapp}?text=${encodeURIComponent(`Hi ${agent.name.split(" ")[0]}, I'm interested in ${p.title} (${p.address}).`)}`
@@ -305,8 +307,8 @@ export default async function PropertyPage({
                 : p.matterportId
                   ? "A 3D scan of this home: walk room to room at eye level."
                   : pano
-                    ? "Look around real 360° photos room by room, or switch to a scroll-through 3D walk of a furnished sample interior."
-                    : "Scroll to move through a furnished sample interior, from the entrance to the bathroom. It shows a style of finish, not this home's exact layout."}
+                    ? "Look around real 360° photos room by room, walk through this home's own layout in 3D, or see its building from outside."
+                    : "Walk room by room through this listing's own layout and finishes, or switch to Outside to see the building it is in."}
             </p>
           </div>
           {style && (
@@ -334,6 +336,7 @@ export default async function PropertyPage({
             matterportId={p.matterportId}
             pano={pano}
             style={style}
+            walk={walk}
           />
         </section>
       )}
